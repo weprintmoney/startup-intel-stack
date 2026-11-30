@@ -1,3 +1,11 @@
+---
+title: "Content frontmatter schemas"
+description: "The header fields every content draft carries, by format."
+owner: ""
+status: approved
+last_reviewed: "2026-11-30"
+---
+
 # Frontmatter Schemas by Content Type
 
 > **SETUP NOTE (founder):** If your site has build-time content schemas (e.g., Astro Content Collections, Contentlayer), reconcile this file against them — a mismatch fails your site build when a draft is published. If you have no schemas yet, these are a sensible default to build from. Remove this notice once reconciled.

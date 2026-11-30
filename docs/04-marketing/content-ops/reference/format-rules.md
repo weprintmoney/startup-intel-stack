@@ -1,3 +1,11 @@
+---
+title: "Content format rules"
+description: "Structure and length rules every content piece follows."
+owner: ""
+status: approved
+last_reviewed: "2026-11-30"
+---
+
 # Content Format Rules
 
 These rules apply to every piece. Format-specific additions are at the bottom. Voice specifics live in `docs/02-brand/` — read that first; the rules below are the enforced floor.
