@@ -95,7 +95,7 @@ jobs:
           2. Read company-profile.yaml, docs/04-marketing/content-ops/CLAUDE.md, and
              the reference docs it lists (claims-vetted.md, format-rules.md,
              frontmatter-schemas.md, taxonomy.md). HARD STOP: if
-             reference/claims-vetted.md still carries its SETUP NOTE (unreviewed) or
+             docs/04-marketing/content-ops/claims-vetted.md still carries its SETUP NOTE (unreviewed) or
              has no vetted claims, comment that on the issue and exit — do not draft
              content with unvetted claims.
           3. Draft a FAQ/KB entry whose title mirrors the missed query verbatim and

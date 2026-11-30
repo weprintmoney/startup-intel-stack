@@ -54,7 +54,7 @@ jobs:
           the top undrafted idea from
           docs/04-marketing/content-ops/drafts/_blog-ideas-backlog.md.
           Respect every hard stop in the runbook (especially: halt if
-          reference/claims-vetted.md is unreviewed or empty).
+          docs/04-marketing/content-ops/claims-vetted.md is unreviewed or empty).
           Write the draft to docs/04-marketing/content-ops/drafts/queue/<slug>.md.
           Then: git config user.name 'gtm-agent'; git config user.email
           'agent@users.noreply.github.com'; branch blog-draft/$(date +%F)-<slug>;
