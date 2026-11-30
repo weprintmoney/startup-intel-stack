@@ -1,3 +1,11 @@
+---
+title: "Vetted claims"
+description: "The product claims you've agreed to stand behind. Agents use only these."
+owner: ""
+status: template
+last_reviewed: "2026-11-30"
+---
+
 # Vetted Claims
 
 These are the product claims you've agreed to stand behind. Agents use only these; anything else gets flagged for a person to check. In practice, a draft wraps any other claim in a `> CLAIM TO VERIFY:` block and lists it at the top of the pull request.

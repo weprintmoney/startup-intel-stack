@@ -48,7 +48,7 @@ prose to audit.
   git push works as configured. Graph: `.claude/indexes/graph.json`,
   rebuilt by `python3 scripts/build-graph.py build` (run from the
   internal-docs root). Team memory: `.claude/team-memory/`. Rules:
-  `.claude/rules/`. Staleness digest: internal-docs issue #422.
+  `.claude/rules/`. Staleness digest: the pinned staleness issue in internal-docs.
 - Tokens: `gh` is authenticated with `GH_TOKEN` for THIS repo. For product
   repos prefix `GH_TOKEN="$PRODUCT_TOKEN"`; for internal-docs API calls
   prefix `GH_TOKEN="$INTERNAL_DOCS_TOKEN"`.

@@ -1,3 +1,11 @@
+---
+title: "Cold-start exercise"
+description: "A 45-minute test of whether someone new can run this repo without asking you anything."
+owner: ""
+status: approved
+last_reviewed: "2026-11-30"
+---
+
 # Cold-start exercise
 
 Before you hand this repo to a colleague, try this 45-minute exercise with them. They work through three short tasks on their own while the person who set the system up stays quiet and answers questions only at the end. Nobody passes or fails. What you're after is a list of "things I couldn't find," and that list becomes your next round of docs fixes.

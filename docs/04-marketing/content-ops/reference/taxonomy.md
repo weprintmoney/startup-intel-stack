@@ -1,3 +1,11 @@
+---
+title: "Content taxonomy"
+description: "The tags content drafts may use, grouped into beats."
+owner: ""
+status: template
+last_reviewed: "2026-11-30"
+---
+
 # Content Taxonomy — Controlled Vocabulary
 
 > Every tag used in content frontmatter must come from this file. If you need a tag that doesn't exist, propose it at the bottom with a justification — do NOT invent tags inline.
