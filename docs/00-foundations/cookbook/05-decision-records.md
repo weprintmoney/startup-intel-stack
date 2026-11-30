@@ -1,12 +1,12 @@
 ---
-title: "Recipe 2: Decision records that say when they've gone stale"
+title: "Recipe 5: Decision records that say when they've gone stale"
 description: "A prompt that adds architecture decision records with links between them, a check for broken links, and a list of records due for another look."
 owner: charlcye
 status: draft
-last_reviewed: 2026-11-13
+last_reviewed: 2026-11-30
 ---
 
-# Recipe 2: Decision records that say when they've gone stale
+# Recipe 5: Decision records that say when they've gone stale
 
 Write down why you chose a design and you can check the reasons later without relying on anyone's memory. The habit lasts when a record is cheap to write and when a script notices that one is out of date. This recipe sets up both.
 
@@ -20,7 +20,7 @@ Write down why you chose a design and you can check the reasons later without re
 
 ## Before you start
 
-This recipe stands alone. If you've already done [Recipe 1](00-single-source-of-truth/README.md), say so before you paste the prompt, because Recipe 1's check rejects fields it doesn't know and decision records carry their own. Ask the assistant to make the two checks agree.
+This recipe stands alone. If you've already done [the single source of truth recipe (1)](00-single-source-of-truth/README.md), say so before you paste the prompt. That recipe's check rejects fields it doesn't know, and decision records carry their own. Ask the assistant to make the two checks agree.
 
 ## The prompt
 

@@ -1,14 +1,14 @@
 ---
 title: "Example Account — Structure Reference"
-description: "Redacted example showing the per-account folder convention. Copy this structure for each real account. Account data never leaves this private repo."
+description: "Redacted example showing the per-account folder convention. Copy this structure for each real account. Account folders belong only in your own private copy of this template."
 owner: ""
 status: template
-last_reviewed: "2026-08-06"
+last_reviewed: "2026-11-30"
 ---
 
 # Example Account
 
-> **This is a structure reference, not a real account.** Create one folder per account at `accounts/<account-slug>/`, starting from this layout. Account folders are confidential: never referenced in public repos, shared docs, or issue trackers. Prospect/customer names never appear outside `accounts/` and `leads/`.
+> **This is a structure reference, not a real account.** Create one folder per account at `accounts/<account-slug>/`, starting from this layout. Once you've copied this template into your own private repo, account folders stay there. Never put them in a public repo. Keep them out of shared docs and issue trackers too. Prospect/customer names never appear outside `accounts/` and `leads/`.
 
 ## Folder convention
 

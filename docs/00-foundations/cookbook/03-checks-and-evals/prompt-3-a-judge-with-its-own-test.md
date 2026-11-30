@@ -10,7 +10,7 @@ last_reviewed: 2026-11-17
 
 This prompt builds one model judge for one failure that code can't check, and it won't let the judge run until the judge has been tested against your own labels. It starts by reading the reasons in your labels, and it may tell you that you don't need a judge yet. That's a good outcome.
 
-The judge advises. Its verdict appears beside yours in the weekly read, after you've given yours, and it never blocks a merge or changes an agent's output. The [chapter overview](README.md#why-the-prompts-are-built-this-way) explains why the judge is measured with two rates rather than one.
+The judge advises. Its verdict appears beside yours in the weekly read, after you've given yours, and it never blocks a merge or changes an agent's output. The [recipe overview](README.md#why-the-prompts-are-built-this-way) explains why the judge is measured with two rates rather than one.
 
 ## What you'll have
 

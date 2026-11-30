@@ -13,6 +13,17 @@ This is a template. All company-specific values are `<YOUR_ORG>`,
 `<paying-customer>`, `<segment-a/b/c>`, or `${{ secrets.SLACK_*_ID }}`
 placeholders. See "Making this real" below.
 
+Two things to know before you read further:
+
+- **The numbers are examples.** This skeleton writes its pass marks into
+  the agent prompts (70 for leads, 80 for drafts) so you can see them.
+  In the runnable template at the repo root, every threshold comes from
+  `company-profile.yaml`, and yours should too.
+- **The vendors are swappable.** Apollo, Hunter, Exa, Resend and Attio
+  are what this example happens to use. Each is used in only a few places
+  (a file in `lib/`, an agent prompt or a workflow step), so you can
+  trade any of them for the tool you already pay for.
+
 ---
 
 ## What's in here
@@ -43,7 +54,7 @@ This skeleton lays out one workflow per paper phase for L2 outbound.
 | Paper phase | This skeleton |
 |---|---|
 | L2-0 Plumbing + safety floor | `.gitignore`, `suppression/`, `SEQUENCES_PAUSED` variable, `lib/eu_router.py`, `.github/workflows/deliverability-monitor.yml`, `.github/workflows/pipeline-heartbeat.yml` |
-| L2-1 First loop end-to-end | `weekly-crawl.yml` / `event-ingest.yml` → `dedup.yml` → `pre-filter.yml` → `enrichment.yml` → `stack-profile.yml` → `dedup-review.yml` (qualifier-critic gate) → `sequence-enrollment.yml` (copy-evaluator gate + approval PR) → `smtp-send.yml` + `reply-monitor.yml`. The **rubric gates** (qualifier-critic 23-criterion + copy-evaluator 24-criterion) live in `<YOUR_ORG>/internal-docs` — read at runtime, edited there, not here |
+| L2-1 First loop end-to-end | `weekly-crawl.yml` / `event-ingest.yml` → `dedup.yml` → `pre-filter.yml` → `enrichment.yml` → `stack-profile.yml` → `dedup-review.yml` (qualifier-critic gate) → `sequence-enrollment.yml` (copy-evaluator gate + approval PR) → `smtp-send.yml` + `reply-monitor.yml`. The **rubric gates** (qualifier-critic with 23 criteria, and copy-evaluator with 24; the runnable template's qualifier-critic adds a 24th, A7 metro presence) live in `<YOUR_ORG>/internal-docs` — read at runtime, edited there, not here |
 | L2-2 Regression harness + feedback loop | `evals/` (golden-set fixtures + `run_eval.py`), `.github/workflows/judge-evals.yml` (weekly + on-PR verdict-flip check), `.github/workflows/feedback-loop.yml` (monthly correction-cluster report + rubric-proposal PR to internal-docs) |
 
 ## The outbound loop, in flow
@@ -61,12 +72,12 @@ weekly Apollo crawl OR event CSV ingest
                        confidence-scored. Sequence-enrollment only asserts
                        stack claims at confidence ≥60
   → dedup-review.yml   QUALIFIER-CRITIC GATE — 23-criterion rubric,
-                       pass threshold ≥70. FAIL = not upserted.
-                       ESCALATE = listed in run summary. Fail-closed:
-                       no verdict = no upsert
+                       pass threshold ≥70 (example value). FAIL = not
+                       added to the CRM. ESCALATE = listed in run summary.
+                       No verdict = not added
   → sequence-enrollment.yml
                        Drafts personalized touches; COPY-EVALUATOR GATE
-                       (24-criterion, pass ≥80). FAIL drafts → sends/rejected/.
+                       (24 criteria, pass ≥80, example value). FAIL drafts → sends/rejected/.
                        Opens APPROVAL PR with verdict table. Nothing sends
                        until the PR is merged
   → smtp-send.yml      Hourly M-F: SEQUENCES_PAUSED check → suppression
@@ -76,8 +87,8 @@ weekly Apollo crawl OR event CSV ingest
                        unsubscribe auto-suppresses
 ```
 
-Failure contract at every stage: **fail closed**. Missing verdicts stop
-the pipeline rather than letting ungated output through. The
+At every stage, a missing answer means stop. If a judge's verdict is
+missing, the pipeline halts rather than letting unchecked output through. The
 `SEQUENCES_PAUSED=true` repo variable is the global kill switch;
 `deliverability-monitor.yml` sets it automatically when the complaint
 rate crosses 0.1%.

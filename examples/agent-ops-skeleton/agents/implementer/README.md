@@ -19,7 +19,7 @@ No trigger of its own — it is the `implement` job inside `.github/workflows/im
 
 - Commits on `BRANCH`, pushed to origin; `plan.md`'s `- [ ]` lines flipped to `- [x]` in place as each criterion is met
 - `RESULT: IMPLEMENTED` or `RESULT: BLOCKED <reason>`
-- If the bot App can't push a `.github/workflows/` file (Workflows:write withheld, decision #61), the "Hand off workflow files" step lifts it to `/tmp/handoff` and pushes the rest — the PR opens labeled `agent:needs-human` with the file attached instead of the run failing
+- If the bot App can't push a `.github/workflows/` file (the App is deliberately not given Workflows:write), the "Hand off workflow files" step lifts it to `/tmp/handoff` and pushes the rest — the PR opens labeled `agent:needs-human` with the file attached instead of the run failing
 - `/tmp/review-input/{diff.patch,spec.md,ticket.json|intent-note.md}` packaged for the two review jobs, and later (via `respond.md`) `/tmp/review-output/responses.md`
 
 ## Secrets and variables

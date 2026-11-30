@@ -11,7 +11,7 @@ Cron `0 8 * * 0` (Sundays 3 AM ET) plus `workflow_dispatch` (`lookback_days` inp
 ## Inputs
 
 - `sessions/YYYY-WW/*.stream.jsonl` transcripts, `evals/pr-cases/` fixtures, `schemas/miner-findings.schema.json`, `guards/*.paths` (product-repo list)
-- `./internal-docs/` — writable checkout of `internal-docs`: graph `.claude/indexes/graph.json`, `.claude/team-memory/`, `.claude/rules/`, staleness digest at internal-docs issue #422
+- `./internal-docs/` — writable checkout of `internal-docs`: graph `.claude/indexes/graph.json`, `.claude/team-memory/`, `.claude/rules/`, and the staleness digest (an issue in `internal-docs` that you pick)
 - Stage `draft` reads validated findings the workflow already wrote to `/tmp/dream/findings/` (miners quarantined by the verify gate are absent from that directory)
 - Spawns 3 Task-tool subagents in stages `mine`/`all`, one per prompt file under `agents/dream-orchestrator/miners/`: `transcript-failure-miner.md` (dead-ends, wrong assumptions, missing context in pipeline transcripts), `review-delta-miner.md` (human review comments, post-bot commits, judge-vs-human disagreements on agent PRs), `doc-drift-miner.md` (graph nodes contradicted by merged code, staleness re-verification)
 

@@ -19,7 +19,7 @@ These rules apply to every piece. Format-specific additions are at the bottom. V
 - **Single-sentence paragraphs for emphasis** — 1–2x per post maximum, after a multi-sentence buildup. Never as a default.
 - **Your product is introduced no earlier than the second H2.** The problem must be established before the solution appears.
 - Define every entity the first time it appears, using the one-liner and value pillars from your positioning doc. Save your defining differentiator for the closer, not the opener, unless the piece is explicitly about it.
-- At least one of: comparison table, ordered list, or definition list. LLMs cite structured content disproportionately.
+- At least one of: comparison table, ordered list, or definition list. Tables and lists are easier for answer engines to quote.
 - Inline citations: hyperlink the source on the specific claim, not at the end of the paragraph.
 
 ### Examples & specificity
@@ -30,7 +30,7 @@ These rules apply to every piece. Format-specific additions are at the bottom. V
 ### FAQ block (mandatory, 3-5 questions)
 
 - Real questions your personas would type into ChatGPT or Google.
-- Answers 40-60 words each — the PAA sweet spot and ideal LLM extraction length.
+- Answers 40-60 words each. That's about the length Google shows in its "People also ask" (PAA) boxes, and a length AI answer engines can quote whole.
 - Question wording mirrors real search syntax, not marketing copy ("How does [product] handle [capability]?" not "What sets [product]'s [capability] apart?").
 
 ### The Close
@@ -87,7 +87,7 @@ When in doubt: would your engineering lead be embarrassed to share this on their
 
 - Title is a question or definition. The first sentence directly answers it.
 - Structure: Definition → How it works → When to use it → How it relates to [adjacent concepts] → FAQ.
-- These are AEO-first. Write for the LLM citing you, not the human reading.
+- Write so a person gets the answer in one read. That's also what AI answer engines (AEO) quote.
 - Heavy internal linking to other KB articles builds the entity graph.
 
 ### Comparison page (800-1,200 words)

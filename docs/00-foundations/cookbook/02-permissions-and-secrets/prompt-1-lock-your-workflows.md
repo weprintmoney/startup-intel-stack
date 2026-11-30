@@ -10,7 +10,7 @@ last_reviewed: 2026-11-14
 
 This prompt reads every workflow in your repo, tells you what each job can reach, and adds a check that fails when a job can reach too much. It also lists your secrets by name and adds a pause switch, a repository variable that stops a job unless it reads exactly `false`.
 
-Claude starts by showing you a table of what exists. A workflow is usually written to get a job done, and what it can reach is easy to leave unexamined. The check sorts jobs by whether they read outsider text and whether they hold power; the [chapter overview](README.md#outsider-text-and-power) explains both terms.
+Claude starts by showing you a table of what exists. A workflow is usually written to get a job done, and what it can reach is easy to leave unexamined. The check sorts jobs by whether they read outsider text and whether they hold power; the [recipe overview](README.md#outsider-text-and-power) explains both terms.
 
 ## What you'll have
 
@@ -22,7 +22,7 @@ Claude starts by showing you a table of what exists. A workflow is usually writt
 
 ## Before you start
 
-Do the [single source of truth](../00-single-source-of-truth/README.md) and [terminus documents](../01-terminus-documents/README.md) chapters first. This prompt assumes GitHub Actions.
+Do the [single source of truth](../00-single-source-of-truth/README.md) and [terminus documents](../01-terminus-documents/README.md) recipes first. This prompt assumes GitHub Actions.
 
 If a scheduled job sends email or posts anywhere, read [Then finish the job](#then-finish-the-job) before you run the prompt. Once the prompt adds or replaces that job's pause check, the job stops until you create its switch.
 

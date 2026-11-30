@@ -10,7 +10,7 @@ last_reviewed: 2026-11-14
 
 [Prompt 1](prompt-1-checked-docs.md) made your docs checkable. This prompt makes them cheap for Claude Code to find. It also adds a hook that tells Claude, and you, when a turn leaves a doc broken.
 
-The prompt uses all three carriers from the [chapter overview](README.md), and each one has a different job:
+The prompt uses all three carriers from the [recipe overview](README.md), and each one has a different job:
 
 - **Instruction files advise.** Here that means a short `CLAUDE.md` and one rule file. Claude usually follows them, but nothing forces it to.
 - **The hook gives feedback.** It runs the docs check when Claude is about to finish and shows Claude the problems. If the turn ends with the docs still failing, it warns you.
@@ -99,4 +99,4 @@ Step 4 shows the carriers splitting the work. The hook gives Claude the problem,
 - **Allowing Claude to run a script it can also edit allows whatever that script becomes.** Read every diff to `scripts/`, `.claude/` and the CI configuration yourself.
 - **Unattended runs ignore the committed allow rules until you trust the folder.** The rules apply only after you've accepted Claude Code's trust prompt for the folder. In a folder you've never opened interactively, a scripted run ignores them, so pass the same commands with `--allowedTools`, as Claude's report shows. Claude Code's [permissions documentation](https://code.claude.com/docs/en/permissions) describes this.
 - **The owners file blocks nothing.** It records who is accountable. It only blocks changes if the repository requires review from code owners, which a solo operator can't satisfy alone.
-- **It doesn't limit which files Claude may read or change, and it doesn't handle secrets.** A later chapter covers those.
+- **It doesn't limit which files Claude may read or change, and it doesn't handle secrets.** A later recipe covers those.

@@ -8,11 +8,11 @@ last_reviewed: 2026-11-17
 
 # Checks and evals
 
-In this chapter you build the checks on what your agents produce. Every agent runs through one script that enforces its limits and records each run, and code checks every output it can. Once a week you read a sample of real outputs and mark each one pass or fail. A failure a script can recognise becomes a case that runs again whenever the agent changes. A model judges an output last, only for a failure code can't check, and only after it has been measured against your own labels.
+In this recipe you build the checks on what your agents produce. Every agent runs through one script that enforces its limits and records each run, and code checks every output it can. Once a week you read a sample of real outputs and mark each one pass or fail. A failure a script can recognise becomes a case that runs again whenever the agent changes. A model judges an output last, only for a failure code can't check, and only after it has been measured against your own labels.
 
 Do this once your agents run unattended. Nobody watches an agent while it runs, and a check that depends on your attention stops working the week you're busy. Put every check you can into a script, and save your attention for what a script can't do.
 
-The chapter assumes you're the only person who owns the system and that you use Claude Code with GitHub Actions. It describes the tools as they were in November 2026, and it builds on the earlier chapters: [single source of truth](../00-single-source-of-truth/README.md), [terminus documents](../01-terminus-documents/README.md) and [permissions and secrets](../02-permissions-and-secrets/README.md).
+The recipe assumes you're the only person who owns the system and that you use Claude Code with GitHub Actions. It describes the tools as they were in November 2026, and it builds on the earlier recipes: [single source of truth](../00-single-source-of-truth/README.md), [terminus documents](../01-terminus-documents/README.md) and [permissions and secrets](../02-permissions-and-secrets/README.md).
 
 ## The prompts
 
@@ -26,7 +26,7 @@ The rest of this page explains how the checks fit together, so that when you fin
 
 ## Who decides whether an output is good
 
-An **agent**, in this chapter, is a job that runs the Claude Code CLI with a prompt and no person watching. Each run leaves a **run record**: what the agent was given, what it produced and what it cost. Three things can judge a run record, and the prompts use them in this order.
+An **agent**, in this recipe, is a job that runs the Claude Code CLI with a prompt and no person watching. Each run leaves a **run record**: what the agent was given, what it produced and what it cost. Three things can judge a run record, and the prompts use them in this order.
 
 A **code check** is a test a script can decide. It needs no model and gives the same answer every time. Anthropic's guide to building evaluations calls code-based grading "Fastest and most reliable, extremely scalable, but also lacks nuance". [1]
 
@@ -91,7 +91,7 @@ The two failures took different routes for one reason: whether a script could te
 
 **A perfect score on a small set proves little.** A judge that scores 100% on a small or repetitive held-back set hasn't been shown to be perfect, and the validator warns when held-back outputs repeat ones in the writing half. Read the disagreements yourself. In Anthropic's words, "You won't know if your graders are working well unless you read the transcripts and grades from many trials." [3]
 
-## What this chapter doesn't do
+## What this recipe doesn't do
 
 - **Code checks can't tell whether an answer is right, invented or off in tone.** The weekly read is where you find those.
 - **The regression set says nothing about failures you haven't seen.**

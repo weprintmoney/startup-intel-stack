@@ -1,5 +1,7 @@
 # Pipeline Agents
 
+These are the agents that find leads, score them and draft outreach. Each one does a single job, passes its results to the next as files in the repo, and nothing is emailed until a person approves it.
+
 Lead pipeline, in order. Each agent has its own folder with a `CLAUDE.md` defining its contract; workflows in `.github/workflows/` invoke them. All read `company-profile.yaml` for ICP criteria, thresholds, and cadences.
 
 | # | Agent | In → Out | Mode |
@@ -10,7 +12,7 @@ Lead pipeline, in order. Each agent has its own folder with a `CLAUDE.md` defini
 | 3 | dedup | `leads/raw/` → `leads/deduped/` (checks CRM via adapter) | find-leads |
 | 4 | pre-filter | hard ICP gates (incl. metro when `icp.locations` is set) + competitor suppression → `leads/pre-filtered/` | find-leads |
 | 5 | enrichment | email finding (Prospeo → Apollo → Hunter, whichever keys exist) + signal research → `leads/enriched/` | find-leads |
-| 6 | stack-profile **or** org-context-profile | per-company research selected by `icp.profile_agent`: tech stack from public code (`leads/stack-profiles/`) or organisation context — metro presence, People leader, people-side signals, culture language (`leads/org-profiles/`) | find-leads |
+| 6 | stack-profile **or** org-context-profile | per-company research selected by `icp.profile_agent`: tech stack from public code (`leads/stack-profiles/`) or organization context — metro presence, People leader, people-side signals, culture language (`leads/org-profiles/`) | find-leads |
 | 7 | qualifier-critic | rubric verdict (ICP fit, metro presence when configured, pain evidence, reachability, timing, disqualifiers) → `leads/critic/` | find-leads |
 | 8 | sequence-enrollment | drafts personalized touches → **approval PR** | find-and-draft |
 | 9 | copy-evaluator | blind rubric on every draft; hard-blocks bad copy | find-and-draft |
@@ -20,6 +22,6 @@ Lead pipeline, in order. Each agent has its own folder with a `CLAUDE.md` defini
 
 Mode column uses the `company.mode` names; an agent needs that mode or higher to run.
 
-Confidentiality: rule 6 in `CLAUDE.md` bans named prospects in issues. Instances running `sending.provider: manual` keep contact names in issues labelled `lead` — those issues are the CRM. Everywhere else the rule stands.
+Confidentiality: rule 6 in the repo's agent instructions (`CLAUDE.md`) bans named prospects in issues. Instances running `sending.provider: manual` keep contact names in issues labelled `lead` — those issues are the CRM. Everywhere else the rule stands.
 
-All agents above are live in the template's L2 scaffold; see `README.md` → Modes for what runs at each mode.
+All agents above run in this template. See [Modes in the main README](../README.md#modes-how-much-is-switched-on) for what runs in each mode.

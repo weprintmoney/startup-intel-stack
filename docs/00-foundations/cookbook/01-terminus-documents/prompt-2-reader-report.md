@@ -10,7 +10,7 @@ last_reviewed: 2026-11-14
 
 This prompt shows you which documents your agents depend on, by counting the files that name each one. Those files are your readers: a reader is any file that tells an agent or a job what to do and names a document. The reader report also fails when a reader names a document that's missing or archived, or a terminus document that's still a draft.
 
-Counting replaces guessing at which docs matter most. The count can show a draft page that three readers rely on, or an approved document that no reader names. The [chapter overview](README.md) explains each choice built into the prompt.
+Counting replaces guessing at which docs matter most. The count can show a draft page that three readers rely on, or an approved document that no reader names. The [recipe overview](README.md) explains each choice built into the prompt.
 
 ## What you'll have
 

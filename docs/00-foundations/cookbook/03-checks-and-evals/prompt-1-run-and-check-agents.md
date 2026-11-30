@@ -10,7 +10,7 @@ last_reviewed: 2026-11-17
 
 This prompt gives every agent one way to run. Each agent gets an entry in `agents.json` with a pinned model, its tools and its limits, and starts only through `scripts/run_agent.py`, which enforces those limits and writes a run record every time. Code checks then test what each agent produces and which files it changes.
 
-Claude starts by showing you a table of every agent it finds in your workflows. Nothing in this prompt uses a model to check anything: every check is a script that gives the same answer every time. The [chapter overview](README.md#who-decides-whether-an-output-is-good) explains why code comes first.
+Claude starts by showing you a table of every agent it finds in your workflows. Nothing in this prompt uses a model to check anything: every check is a script that gives the same answer every time. The [recipe overview](README.md#who-decides-whether-an-output-is-good) explains why code comes first.
 
 ## What you'll have
 
@@ -24,7 +24,7 @@ Claude starts by showing you a table of every agent it finds in your workflows. 
 
 ## Before you start
 
-Do the earlier chapters first: [single source of truth](../00-single-source-of-truth/README.md), [terminus documents](../01-terminus-documents/README.md) and [permissions and secrets](../02-permissions-and-secrets/README.md). This prompt extends the workflow check from the permissions chapter and assumes GitHub Actions.
+Do the earlier recipes first: [single source of truth](../00-single-source-of-truth/README.md), [terminus documents](../01-terminus-documents/README.md) and [permissions and secrets](../02-permissions-and-secrets/README.md). This prompt extends the workflow check from the permissions and secrets recipe and assumes GitHub Actions.
 
 Have a model in mind for each agent. Claude asks you for one wherever a workflow doesn't pin one, and it won't accept an alias that moves when a new model ships.
 

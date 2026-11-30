@@ -10,7 +10,7 @@ last_reviewed: 2026-11-17
 
 This prompt sets up two habits and the scripts behind them. Once a week you read a sample of real outputs and label each one pass or fail, with a reason. Each failure a script can tell apart becomes a case, and an agent's cases run again on every pull request that changes it.
 
-Claude builds the sheet and the commands, and never labels for you. You decide whether an output is good. The prompt says so in its first paragraph and again in its rules, and its scripts refuse a sheet they can't read as your verdicts. The [chapter overview](README.md#an-output-from-start-to-finish) follows one failure from the sheet to a case.
+Claude builds the sheet and the commands, and never labels for you. You decide whether an output is good. The prompt says so in its first paragraph and again in its rules, and its scripts refuse a sheet they can't read as your verdicts. The [recipe overview](README.md#an-output-from-start-to-finish) follows one failure from the sheet to a case.
 
 ## What you'll have
 

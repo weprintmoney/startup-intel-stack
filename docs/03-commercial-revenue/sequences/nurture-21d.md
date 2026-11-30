@@ -3,7 +3,7 @@ title: "Evergreen Nurture — 21-Day Touchpoint"
 description: "Stay-in-touch email shell for contacts who completed the cold sequence with no reply. Not a pitch — one relevant update, one soft invitation."
 owner: ""
 status: template
-last_reviewed: "2026-08-06"
+last_reviewed: "2026-11-30"
 sequence_touch: nurture
 day_offset: 21
 channel: email
@@ -12,7 +12,7 @@ sender_voice: founder
 
 # Evergreen Nurture — 21-Day Touchpoint
 
-> **HARD RULE:** only claims from `docs/04-marketing/content-ops/claims-vetted.md` may appear in this template or in generated drafts.
+> Product claims in this template and in drafts made from it come only from the vetted-claims list. [Why](README.md#product-claims-come-from-the-vetted-list).
 
 ## Purpose and rules
 
@@ -116,7 +116,7 @@ Every nurture email must include:
 
 ```
 ---
-To stop receiving these emails, click here: {{unsubscribe_link}}
+Rather not hear from me? Unsubscribe: {{unsubscribe_link}}
 ```
 
 The unsubscribe link routes to your send infrastructure's unsubscribe endpoint, which appends the email to the suppression list with `reason: unsubscribed`.

@@ -10,3 +10,5 @@ Content production and monitoring. Contents:
 - `archive/` — stale/superseded docs; guarded by its own CLAUDE.md, never loaded for active work
 
 Mode: content ops and AEO monitoring run in every mode, including `docs-only` — they never touch contact data. Content generation still halts while `content-ops/claims-vetted.md` carries its SETUP NOTE.
+
+`README.md` — plain-language overview of this folder for people: what lives here, which files `/gtm-init` creates, and the first thing to do.

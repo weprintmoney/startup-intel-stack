@@ -1,12 +1,12 @@
 ---
-title: "Recipe 3: A vetted-claims list with a retired-claims check"
+title: "Recipe 6: A vetted-claims list with a retired-claims check"
 description: "A prompt that adds one list of what you can say about your product, one list of what you've stopped saying, and a check that fails when a retired claim shows up."
 owner: charlcye
 status: draft
-last_reviewed: 2026-11-13
+last_reviewed: 2026-11-30
 ---
 
-# Recipe 3: A vetted-claims list with a retired-claims check
+# Recipe 6: A vetted-claims list with a retired-claims check
 
 Products change faster than the sentences written about them. A number that was true in spring stays on the website through autumn, and an agent that drafts copy will repeat whatever it finds. This recipe gives you one place that says what you can claim today, and a check that fails when a retired claim appears, word for word, in the folders you scan.
 
@@ -24,7 +24,7 @@ The retired phrases live in one place. The script reads them from the table each
 
 Decide which folders hold words a customer might read: a website, a README, sales templates, docs. The assistant picks the folders by looking at your repo and reports what it chose, so check its list against yours.
 
-If you've already done [Recipe 1](00-single-source-of-truth/README.md), say so before you paste the prompt. Recipe 1's check expects every file under `docs/` to start with its required fields, so ask the assistant to make the two checks agree.
+If you've already done [the single source of truth recipe (1)](00-single-source-of-truth/README.md), say so before you paste the prompt. That recipe's check expects every file under `docs/` to start with its required fields, so ask the assistant to make the two checks agree.
 
 ## The prompt
 

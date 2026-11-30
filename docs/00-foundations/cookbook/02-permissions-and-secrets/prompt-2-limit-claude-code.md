@@ -10,7 +10,7 @@ last_reviewed: 2026-11-14
 
 This prompt limits what Claude Code can touch on your laptop and in unattended runs. It turns on the sandbox, denies your credential folders and token variables to shell commands, and adds checks that fail a workflow job that runs Claude without a strict permission mode, a turn limit and a timeout.
 
-Inside the repo, this slows Claude down very little. The sandbox lets shell commands write to the repo and reach the hosts you list, so editing, running tests and running the checks go on as before. A command that needs a denied credential or an unlisted host, such as a push, fails or stops to ask you. The [chapter overview](README.md) explains why the sandbox does the heavy lifting and the deny rules are a second layer.
+Inside the repo, this slows Claude down very little. The sandbox lets shell commands write to the repo and reach the hosts you list, so editing, running tests and running the checks go on as before. A command that needs a denied credential or an unlisted host, such as a push, fails or stops to ask you. The [recipe overview](README.md) explains why the sandbox does the heavy lifting and the deny rules are a second layer.
 
 ## What you'll have
 

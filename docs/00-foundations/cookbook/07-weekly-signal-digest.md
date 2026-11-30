@@ -1,12 +1,12 @@
 ---
-title: "Recipe 4: A weekly signal digest"
+title: "Recipe 7: A weekly signal digest"
 description: "A prompt that adds a scheduled job which reads feeds you choose, keeps what matches your topics, and opens a pull request with a short linked summary."
 owner: charlcye
 status: draft
-last_reviewed: 2026-11-13
+last_reviewed: 2026-11-30
 ---
 
-# Recipe 4: A weekly signal digest
+# Recipe 7: A weekly signal digest
 
 This is a good first agent because everything it produces arrives as a pull request you can close. It reads public feeds, writes a dated file of the items that match and opens that pull request. It also teaches a pattern worth keeping for every later agent. Code decides which items count, and the model only writes about the items the code handed it.
 
