@@ -3,12 +3,14 @@ title: "Outreach Sequence Templates"
 description: "Shell templates for the 4-touch cold sequence + evergreen nurture. Structure and rules only — instances fill in copy. Personalization injected by the sequence-enrollment agent."
 owner: ""
 status: template
-last_reviewed: "2026-08-06"
+last_reviewed: "2026-11-30"
 ---
 
 # Outreach Sequence Templates
 
-> **HARD RULE — vetted claims only.** Every factual claim about your product in any sequence file must appear verbatim-or-cited in `docs/04-marketing/content-ops/claims-vetted.md`. If it isn't there, it doesn't go in an email. The copy-evaluator rubric (D2) enforces this at generation time; this rule enforces it at authoring time.
+## Product claims come from the vetted list
+
+Every fact these emails state about your product has to come from [the vetted-claims list](../../04-marketing/content-ops/claims-vetted.md), word for word or with its source. If a claim isn't on that list, it doesn't go in an email. Here's why: a cold email is often the first thing a stranger reads from you, and one claim you can't back up costs more trust than the email could ever earn. The copy-evaluator checks this on every draft (criterion D2 in [the copy-evaluator rubric](../rubrics/copy-evaluator.md)); this rule applies the same standard when you write the templates.
 
 These are **shell templates**: they define structure, cadence, tokens, and rules. They contain no product copy. When instantiating for your company, write the copy blocks in each file — sourcing every claim from the vetted list — and keep the structure intact.
 

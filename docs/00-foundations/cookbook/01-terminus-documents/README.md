@@ -8,9 +8,9 @@ last_reviewed: 2026-11-14
 
 # Terminus documents
 
-In this chapter you write the few short documents that every agent treats as ground truth, and you find out which of your documents the agents lean on. These are your **terminus documents**. A wrong line in one turns up in every piece of work that relies on it, so the first prompt gets them written in your own words and adds a check that fails a half-finished one marked approved. The second prompt shows you which documents your agents depend on.
+In this recipe you write the few short documents that every agent treats as ground truth, and you find out which of your documents the agents lean on. These are your **terminus documents**. A wrong line in one turns up in every piece of work that relies on it, so the first prompt gets them written in your own words and adds a check that fails a half-finished one marked approved. The second prompt shows you which documents your agents depend on.
 
-The chapter assumes you're the only person who owns the whole system and that you use Claude Code. It describes the tools as they were in November 2026, and it builds on the [single source of truth](../00-single-source-of-truth/README.md) chapter.
+The recipe assumes you're the only person who owns the whole system and that you use Claude Code. It describes the tools as they were in November 2026, and it builds on the [single source of truth](../00-single-source-of-truth/README.md) recipe.
 
 ## The two prompts
 
@@ -27,7 +27,7 @@ A terminus document is where a question stops. When an agent needs to know who t
 
 A **reader** is any file that tells an agent or a job what to do and names a document. `CLAUDE.md` is a reader, and so are rule files, agent prompts, workflow files and scripts.
 
-Think of the legend on a map. It's a small box in the corner, and every reading of the map depends on it. A terminus document does the same job for your company, in a page or less. The comparison has one limit. Whoever draws a map draws its legend too, so the two agree. Your company keeps changing after the document is written, which is why each one carries an owner and a review date.
+A terminus document works like the legend on a map: a small box in the corner that every reading of the map depends on. It does that job for your company, in a page or less. A map's legend is drawn along with the map, so the two always agree. Your company keeps changing after the document is written, which is why each one carries an owner and a review date.
 
 Write only what an agent can't work out. An agent can read your code and your other docs, but it can't know which customers you turn away or what you refuse to trade for growth. One study of coding agents found that instruction files, whether a model or a developer wrote them, didn't generally improve task success and raised cost by over 20%. Its authors say human-written files should hold only the instructions an agent needs that aren't already in the README. [1]
 
@@ -73,11 +73,11 @@ Now a second case. Suppose someone added a half-price rate for new operators to 
 
 **Your first drafts will have open questions.** Each one marks a fact that no file held and you haven't supplied yet. A document stays a draft until you've answered them.
 
-**A rule quoted in a document isn't enforced by it.** "Never email a guest" in your boundaries document is advice to an agent. Claude Code's guidance says a rule that can't have exceptions belongs in a hook. [5] Permissions are outside this chapter.
+**A rule quoted in a document isn't enforced by it.** "Never email a guest" in your boundaries document is advice to an agent. Claude Code's guidance says a rule that can't have exceptions belongs in a hook. [5] Permissions are outside this recipe.
 
 **The reader report may name a document you didn't expect.** If three readers name your pricing page, that page is doing a terminus document's job. Decide whether its facts belong in one.
 
-## What this chapter doesn't do
+## What this recipe doesn't do
 
 - **It can't check that your answers are true.** It records what you said and who said it.
 - **It doesn't write the product or go-to-market documents.** If you say agents will do that work, it lists the documents that work will need.

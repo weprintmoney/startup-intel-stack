@@ -3,7 +3,7 @@ title: "Copy-Evaluator Rubric"
 description: "Adversarial-evaluator rubric for scoring outbound email drafts before send. 24 criteria, 5 categories. Pass threshold from company-profile.yaml. Up to 5 iteration rounds."
 owner: ""
 status: template
-last_reviewed: "2026-08-06"
+last_reviewed: "2026-11-30"
 ---
 
 # Copy-Evaluator Rubric
@@ -59,9 +59,9 @@ Every personalization token must trace to an enrichment field. Hallucinated pers
 | # | Criterion | Description | Weight | Test method | Scoring |
 |---|---|---|---|---|---|
 | B1 | Lead name + title accuracy | Addresses lead by first name + correct title. Must match `lead_title` from enrichment or public LinkedIn. | 5 | Cross-check `{{first_name}}` + `{{contact_title}}` against enrichment. Both correct = 5. Name only = 2. Both wrong = 0. | 0–5. |
-| B2 | Company-specific signal | References a specific, verifiable fact: a recent organisational event (new office, new People leader, policy change, funding with date), hiring, a documented requirement, or a profile field at confidence ≥ 60. | 10 | For each personalization claim: trace to an enrichment field. All trace = 10. Partial = 5. **Any hallucinated claim = 0 + hard fail.** | Fail on hallucination. Else 0–10. |
+| B2 | Company-specific signal | References a specific, verifiable fact: a recent organizational event (new office, new People leader, policy change, funding with date), hiring, a documented requirement, or a profile field at confidence ≥ 60. | 10 | For each personalization claim: trace to an enrichment field. All trace = 10. Partial = 5. **Any hallucinated claim = 0 + hard fail.** | Fail on hallucination. Else 0–10. |
 | B3 | Relevant pain-point reference | Specific pain from enrichment, NOT generic ("you're growing fast"). *(Generic example: "ACME AI's job post mentions manual dispatch bottlenecks" — traceable; "you probably struggle with scale" — generic.)* | 8 | Check `enrichment.pain_points` + discovery for the pain mentioned. Traceable specific = 8. Generic = 2. Hallucinated = 0. | 0–8. |
-| B4 | Profile/vendor accuracy | Every organisational or vendor fact stated in the email matches the lead's profile record (`leads/org-profiles/` or `leads/stack-profiles/`, per `icp.profile_agent`) at confidence ≥ 60, or an enrichment field. If the email says "since you moved to hybrid," the profile must carry that at ≥ 60. `glassdoor_themes` may never be quoted or attributed. | 7 | Cross-check every stated fact against the profile + enrichment. All match at ≥ 60 = 7. Any mismatch, any sub-60 field stated as fact, or any review-site attribution = 0. | 0–7. |
+| B4 | Profile/vendor accuracy | Every organizational or vendor fact stated in the email matches the lead's profile record (`leads/org-profiles/` or `leads/stack-profiles/`, per `icp.profile_agent`) at confidence ≥ 60, or an enrichment field. If the email says "since you moved to hybrid," the profile must carry that at ≥ 60. `glassdoor_themes` may never be quoted or attributed. | 7 | Cross-check every stated fact against the profile + enrichment. All match at ≥ 60 = 7. Any mismatch, any sub-60 field stated as fact, or any review-site attribution = 0. | 0–7. |
 | B5 | No hallucinated personalization | Does NOT claim facts not in enrichment ("I saw your blog post about X" when no blog exists; "you work with [customer]" when no relationship is documented). | 5 | Read draft for personalization claims. Any unverifiable claim = hard fail. | Fail on hallucination. Else pass (5). |
 
 **Subtotal:** 35 max.

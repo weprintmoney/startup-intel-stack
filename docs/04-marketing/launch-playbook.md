@@ -3,10 +3,12 @@ title: "Launch Playbook"
 description: "Reusable step-by-step playbook for any public launch — product, feature, benchmark, case study, or SDK release. Anyone on the team can run it."
 owner: ""
 status: "draft"
-last_reviewed: ""
+last_reviewed: "2026-11-30"
 ---
 
 # Launch Playbook
+
+_For whoever runs a public launch at your company, from a small feature to a product debut. Plan on starting about four weeks out._
 
 How to run a public launch. This doc is generic and reusable — every launch (product debut, feature, benchmark, case study, SDK release) gets its own short **launch plan** file next to this one that fills in the parameters (date, hook, owners, metrics) and links back to the steps here.
 
@@ -77,7 +79,7 @@ Write a one-page press release + FAQ **before any other asset**. Everything down
 
 **The FAQ:** write the hostile questions first — the ones HN will ask within 20 minutes. For every launch, include: "how is this different from [obvious incumbent]," "what are the limitations," "what's the license," "why should I trust the claims." Answer honestly; an explicit "what this does NOT do" section earns more trust than any claim. Vagueness on a technical question is fatal.
 
-**Process:** Launch owner drafts (the raw material is in [`../01-market-intelligence/`](../01-market-intelligence/CLAUDE.md)). Technical owner reviews every claim against claims-vetted. Approver signs. This page is also exactly what goes to any journalist.
+**Process:** Launch owner drafts (the raw material is in [`../01-market-intelligence/`](../01-market-intelligence/README.md)). Technical owner reviews every claim against claims-vetted. Approver signs. This page is also exactly what goes to any journalist.
 
 ## Step 3 — The video
 
@@ -109,11 +111,11 @@ Do this exactly:
 2. Fill buckets: team + their personal networks (everyone at the company), investors (Approver asks), customer/design-partner engineers (the individuals who use the product, not the logos), partner-company contacts, friendly founders/VCs, personal networks.
 3. Send the ask at **T-2 weeks**, personally, one at a time:
 
-   > Subject: Imp! [Product] launch — [date]
+   > Subject: Our [Product] launch on [date], could you help?
    >
    > Hi [name],
    >
-   > We've been building [product] quietly for [period] — it's in production at [N] companies, and we're doing a real public launch.
+   > We've been building [product] quietly for [period]. [One line on where the product is today.] Now we're doing a real public launch.
    >
    > On **[day, date] at 9am ET** we're posting the launch on X and Hacker News. If you'd be willing to repost / quote-tweet / comment with your honest take in the first half hour, it genuinely makes the difference — early engagement decides whether the algorithm shows it to anyone.
    >
@@ -148,7 +150,7 @@ Both go live at the same minute. X drives reach; HN drives your actual buyers.
 
 1. Pull up the 20 biggest launches in your category from the past year. Read only their first lines. Note the patterns: an impossible-sounding claim, a number, a villain, a before/after.
 2. Write 20 hooks. Kill 19. Grounded in vetted claims only.
-3. The survivor must be at least one of: **emotional** (reader feels the pain), **divisive** (takes a side), or a **hot take** (says what people believe but won't post). If nobody could disagree with it, nobody will reply to it — and replies are fuel.
+3. The survivor must be at least one of: **felt** (the reader recognizes the pain), **clear about where you stand** (takes a position you can back up), or **candid** (says what people in your field believe but rarely post). Write it for the people you'd like to hear from. A hook that invites a real reply starts conversations, and those conversations are how people come to know you.
 
 ### The X thread
 
@@ -211,7 +213,7 @@ Email is the only channel with no algorithm between you and the audience.
 - **Pre-launch:** every runway content piece ends with a newsletter CTA. Grow the list before you need it.
 - **Launch morning:** short email = the one-page PR + the launch-thread link + one explicit ask: "if this is useful to you, engaging with the launch post in the next hour genuinely helps." One link, one ask, nothing else. Subscribers are the warmest audience; tell them exactly what helps.
 
-**Content runway (T-4 → T-1):** publish 2–4 pieces that soften the ground — benchmark/methodology pages, anchor comparisons, and a pre-emptive technical post answering the hardest expected question. The launch should never be the first time the audience hears the name. Route through the content-ops pipeline ([`content-ops/CLAUDE.md`](content-ops/CLAUDE.md)).
+**Content runway (T-4 → T-1):** publish 2–4 pieces that soften the ground — benchmark/methodology pages, anchor comparisons, and a pre-emptive technical post answering the hardest expected question. The launch should never be the first time the audience hears the name. Draft them through the content pipeline described in the [marketing folder overview](README.md).
 
 ## Step 9 — Afterward
 

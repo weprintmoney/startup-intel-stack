@@ -3,7 +3,7 @@ title: "Qualifier-Critic Rubric"
 description: "Adversarial-evaluator rubric for scoring enriched leads before they reach the human review queue. 24 criteria, 5 categories (A7 metro presence active only when icp.locations is set). Pass threshold comes from company-profile.yaml."
 owner: ""
 status: template
-last_reviewed: "2026-09-20"
+last_reviewed: "2026-11-30"
 doc_version: "1.1"
 ---
 
@@ -52,7 +52,6 @@ Segments, verticals, sizes, and buyer titles come from `company-profile.yaml` �
 | A4 | Regulated/constrained-segment validation | If lead is in a segment defined by an external constraint (compliance framework, procurement regime, certification): the constraint is explicitly named. "Security is important to us" is NOT sufficient. | 9 | Named framework/constraint in enrichment OR a discovery quote. | 0–9. One named constraint + intent = 6. Two+ or an audit/procurement trigger = 9. |
 | A5 | Existing-customer pattern match (bonus) | Lead resembles the profile of an existing paying customer (size, segment, use case). Bonus, not veto — absence costs nothing at early stage. | 6 | `company_size`, `funding_stage`, `product_description` classify into a known-won cohort. | 0–6. Strong match = 6. Weaker = 3. None = 0. |
 | A6 | Anti-ICP rejection (veto) | Hard veto if the lead matches any pattern in `icp.disqualifiers` — e.g., no real need for the product category, an adequate-for-them cheaper substitute, or no technical owner who could adopt. | 0 | Check `company_description` / `discovery_notes` / `hiring_breakdown`. Cite the disqualifying statement. | Hard veto. Any match = auto-fail, escalate with reason code. |
-
 | A7 | Metro presence | **Active only when `icp.locations` in `company-profile.yaml` is non-empty.** The contact and/or the company are inside the configured metro. | 8 | `metro_match` and `metro_evidence` on the lead record; profile field `metro_presence` at confidence ≥ 60 when an org-context profile exists. | Contact in metro at a metro-HQ company = 8. Contact in metro, HQ elsewhere with `local_office` evidence = 6. HQ in metro but contact remote or location unknown = 3. `metro_match: unknown` with no evidence = 0. |
 
 **Subtotal:** 50 max with A7 active (A1–A5 + A7 scored; A6 veto-gate); 42 max when `icp.locations` is empty and A7 is skipped.

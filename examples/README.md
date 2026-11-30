@@ -1,18 +1,16 @@
 # Examples
 
-Two genericized skeletons of what the field-notes papers under
-[`../docs/00-foundations/`](../docs/00-foundations/) describe. Both are
-adapted from live implementations, with every company-specific value
-templated as `<YOUR_ORG>`, `<YOUR_COMPANY>`, `<FOUNDER_NAME>`,
-`<PM_NAME>`, `<primary-competitor>`, `<paying-customer>`,
-`<segment-a/b/c>`, or `${{ secrets.SLACK_*_ID }}`.
+Two reference skeletons of what the papers in
+[`../docs/00-foundations/`](../docs/00-foundations/) describe. Every
+company-specific value is a placeholder, such as `<YOUR_ORG>`,
+`<YOUR_COMPANY>`, `<FOUNDER_NAME>`, `<PM_NAME>`, `<primary-competitor>`,
+`<paying-customer>`, `<segment-a/b/c>` or `${{ secrets.SLACK_*_ID }}`.
 
 **These skeletons are for reading, not for running from here.** The
-runnable Level 1 + Level 2 lives in the parent template's root
-(`../docs/`, `../agents/`, `../lib/`, `../.github/workflows/`). The
-skeletons exist so you can crack open concrete workflow YAML, agent
-prompts, schemas, and shared libraries alongside the papers — then have
-your own Claude adapt them against your stack.
+runnable levels 1 and 2 live in the template's root (`../docs/`,
+`../agents/`, `../lib/`, `../.github/workflows/`). The skeletons let you
+open real workflow files, agent prompts, schemas and shared code next to
+the papers, then have your own coding assistant adapt them to your setup.
 
 ## The two skeletons
 
@@ -32,25 +30,25 @@ to pull into your instance.
 Level 3 is not shipped as a live scaffold in this template. When you're
 ready to build it, use `agent-ops-skeleton/` as your starting shape.
 
-## Reading order for a conference-talk audience
+## A suggested reading order
 
 1. Read the framework paper: [`../docs/00-foundations/context-loops-graphs.md`](../docs/00-foundations/context-loops-graphs.md)
 2. Read the implementation companion: [`../docs/00-foundations/the-coding-harness.md`](../docs/00-foundations/the-coding-harness.md)
-3. See L1 in the parent template's `../docs/` structure (numbered domain folders + frontmatter + `.claude/hooks/`)
+3. See L1 in the parent template's `../docs/` structure (numbered topic folders, the fields at the top of each doc, and `.claude/rules/`)
 4. See L2 in either the parent's `../agents/` (compact) or [`sales-ops-skeleton/`](sales-ops-skeleton/) (mature)
 5. See L3 in [`agent-ops-skeleton/`](agent-ops-skeleton/)
 
 ## Phase-to-file lookup
 
 Each phase in the implementation paper maps to specific files in one
-of the skeletons. Screenshot-ready for talks.
+of the skeletons.
 
 ### Level 2 (from *The Coding Harness*, in [`sales-ops-skeleton/`](sales-ops-skeleton/))
 
 | Phase | Paper says | Files to open |
 |---|---|---|
 | **L2-0** · Pipeline as commit chain | Twelve agents, file-based state machine, judges pull rubrics via sparse checkout, suppression as a file, git-log as audit trail | `agents/` (12 CLAUDE.md prompts), `.github/workflows/run-sales-pipeline.yml`, `.github/workflows/weekly-crawl.yml` → `dedup.yml` → `pre-filter.yml` → `enrichment.yml` → `stack-profile.yml`, `suppression/README.md` |
-| **L2-1** · Judges + rubrics + golden sets | Qualifier-critic (23 criteria) + copy-evaluator (24 criteria), Cat-E hard-blocks, date-placeholder templating, verdict-flip freeze, monthly feedback loop | `agents/qualifier-critic/CLAUDE.md`, `agents/copy-evaluator/CLAUDE.md`, `evals/run_eval.py`, `evals/qualifier-critic/`, `evals/copy-evaluator/`, `.github/workflows/judge-evals.yml`, `.github/workflows/feedback-loop.yml`, `agents/feedback-loop/CLAUDE.md` |
+| **L2-1** · Judges + rubrics + golden sets | Qualifier-critic (23 criteria in the skeleton; the template's own rubric adds A7 metro presence, for 24) + copy-evaluator (24 criteria), Cat-E hard-blocks, date-placeholder templating, verdict-flip freeze, monthly feedback loop | `agents/qualifier-critic/CLAUDE.md`, `agents/copy-evaluator/CLAUDE.md`, `evals/run_eval.py`, `evals/qualifier-critic/`, `evals/copy-evaluator/`, `.github/workflows/judge-evals.yml`, `.github/workflows/feedback-loop.yml`, `agents/feedback-loop/CLAUDE.md` |
 | **L2-2** · Send-side + deliverability + kill switch | `SEQUENCES_PAUSED` autonomous flip, EU router, Attio BCC audit trail, heartbeat as absence-detector, headless execution contract | `.github/workflows/smtp-send.yml`, `.github/workflows/reply-monitor.yml`, `.github/workflows/deliverability-monitor.yml`, `.github/workflows/pipeline-heartbeat.yml`, `lib/eu_router.py`, `lib/suppression.py`, `lib/smtp_send.py`, `agents/sequence-enrollment/CLAUDE.md` |
 
 ### Level 3 (from *The Coding Harness*, in [`agent-ops-skeleton/`](agent-ops-skeleton/))

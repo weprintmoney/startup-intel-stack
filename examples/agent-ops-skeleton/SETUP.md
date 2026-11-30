@@ -89,7 +89,7 @@ Policy, not just mechanism: when iterating on judge/eval/rubric prompts, open th
 - [ ] The App additionally needs **organization Projects** scope if proposed tickets should land on your sprint project (degrades to label-only with a warning otherwise) (L3-4)
 - [ ] Optional: thin caller workflow in your product repo sending `repository_dispatch` type `release-published` (payload `{"tag": "<tag>"}`) to `<YOUR_ORG>/agent-ops` for instant release processing — the 6h cron poll covers it otherwise (L3-4)
 - [ ] Optional: repo variable `DEV_GUIDE_PATH` if your developer guide is not at the default path `docs-sync-check.yml` fetches
-- [ ] Run [`docs/cold-start-exercise.md`](docs/cold-start-exercise.md) with a prospective second owner before you trust the docs
+- [ ] Run [`docs/cold-start-exercise.md`](docs/cold-start-exercise.md) with a colleague before you hand the repo over
 
 ## 7. First run
 

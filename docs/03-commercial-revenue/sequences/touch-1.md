@@ -3,7 +3,7 @@ title: "Touch 1 — Cold Open"
 description: "Day 0 cold email shell. Founder voice, peer-to-peer. Sets up the gap specific to the lead's use case. Structure only — fill copy blocks from claims-vetted.md."
 owner: ""
 status: template
-last_reviewed: "2026-08-06"
+last_reviewed: "2026-11-30"
 sequence_touch: 1
 day_offset: 0
 channel: email
@@ -12,7 +12,7 @@ sender_voice: founder
 
 # Touch 1 — Cold Open
 
-> **HARD RULE:** only claims from `docs/04-marketing/content-ops/claims-vetted.md` may appear in this template or in generated drafts. No product copy ships in this shell — write yours when instantiating.
+> Product claims in this template and in drafts made from it come only from the vetted-claims list. [Why](README.md#product-claims-come-from-the-vetted-list). This shell has no product copy yet; you write yours when you set up the template.
 
 ## Role in the sequence
 

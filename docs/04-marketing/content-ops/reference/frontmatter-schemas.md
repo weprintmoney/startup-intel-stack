@@ -5,6 +5,7 @@
 ## Conventions
 
 - Drafts live under `docs/04-marketing/content-ops/drafts/`; published content lives at `channels.blog_path` from `company-profile.yaml`
+- `drafts/queue/` and `drafts/faq/` don't exist in a fresh copy. The blog drafting and answer-engine gap workflows create them the first time they write a draft.
 - Slugs: kebab-case, no dates, no stop words ("a", "the", "and"), ≤60 chars
 - Dates in ISO 8601 (`2026-05-04`)
 - Tags from the controlled vocabulary in `./taxonomy.md` — do NOT invent tags

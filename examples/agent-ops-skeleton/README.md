@@ -31,7 +31,7 @@ what changes with your product; the shape doesn't.
 | `evals/pr-cases/` | Golden-set fixtures — historical PRs with known human verdicts. This skeleton ships one hand-written toy fixture; your real build will have 20–30 |
 | `evals/run_eval.py` | Harness that replays fixtures through the judges and compares against `expected.json` |
 | `guards/<repo>.paths` | Expertise-path globs per product repo (plus `agent-ops.paths`, so the loop can be verified on a planted-defect PR here). `expertise-path-guard.yml` blocks agent PRs touching these |
-| `docs/` | [`github-app-setup.md`](docs/github-app-setup.md) (the App replaces the PAT matrix), [`cold-start-exercise.md`](docs/cold-start-exercise.md) (a docs-drift test for a prospective second owner) |
+| `docs/` | [`github-app-setup.md`](docs/github-app-setup.md) (the App replaces the PAT matrix), [`cold-start-exercise.md`](docs/cold-start-exercise.md) (a docs-drift test to run with a colleague before you hand the repo over) |
 | `state/` | Git-JSON runtime state: `queue.json`, `transitions.json` (the claim state machine), `autonomy-ledger.json`, `provenance.json`, `impl-repos.json`, `dependabot-repos.json`, `failure-modes.json`, and `releases/<tag>/`. See [`state/README.md`](state/README.md) |
 | `scripts/` | State-write action (hash-check + rebase retry + `state-retry.sh`), the one `claude -p` wrapper (`run-claude.sh`) and `RESULT:` parser, status card, claim verifier, Slack alert, footprint scan, path guard, ledger recompute, Dependabot classifier. Anything a grep can decide lives here with a `*_test.*` |
 | `sessions/YYYY-WW/` | Condensed, secret-scrubbed transcripts. Dream-loop input |
@@ -189,9 +189,11 @@ yet. To land it in your org:
    the QA skills, language rules, and layering conventions that your team
    actually reviews for.
 
-Do not enable auto-merge (Phase 5 / L3-6) until the golden set is stable
+Hold off on auto-merge (Phase 5 / L3-6) until the golden set is stable
 and the judge has been running as an advisory check for at least two
-sprints. The paper is clear about the readiness gate — respect it.
+sprints. Those two sprints are how you learn where the judge is right and
+where it isn't, so when you do switch auto-merge on, you'll know what
+you're trusting it with.
 
 ## Layout
 

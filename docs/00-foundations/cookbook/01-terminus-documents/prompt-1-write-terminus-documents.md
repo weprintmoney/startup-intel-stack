@@ -10,7 +10,7 @@ last_reviewed: 2026-11-14
 
 This prompt gets the facts that live only in your head into four short documents, in your own words. Claude asks the questions and does the typing. The prompt tells Claude never to mark a document approved, so that step stays with you.
 
-Claude interviews you instead of handing you a template. A template makes you fill every box, including the ones an agent could have filled from your code and docs. The interview asks only for what no file contains. The [chapter overview](README.md) explains each choice built into the prompt.
+Claude interviews you instead of handing you a template. A template makes you fill every box, including the ones an agent could have filled from your code and docs. The interview asks only for what no file contains. The [recipe overview](README.md) explains each choice built into the prompt.
 
 ## What you'll have
 
@@ -23,7 +23,7 @@ Claude interviews you instead of handing you a template. A template makes you fi
 
 ## Before you start
 
-Do both prompts in the [single source of truth](../00-single-source-of-truth/README.md) chapter first. Then set aside half an hour when you can answer questions, and have your GitHub handle ready.
+Do both prompts in the [single source of truth](../00-single-source-of-truth/README.md) recipe first. Then set aside half an hour when you can answer questions, and have your GitHub handle ready.
 
 ## The prompt
 

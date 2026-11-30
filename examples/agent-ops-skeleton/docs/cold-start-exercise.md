@@ -1,6 +1,6 @@
 # Cold-start exercise
 
-A 45-minute exercise for the prospective second owner of this repo, done with the original author silent — the author answers nothing during the exercise, only afterward. The goal is not to pass; it's to produce a list of "things I couldn't find." That list becomes the next docs PR.
+Before you hand this repo to a colleague, try this 45-minute exercise with them. They work through three short tasks on their own while the person who set the system up stays quiet and answers questions only at the end. Nobody passes or fails. What you're after is a list of "things I couldn't find," and that list becomes your next round of docs fixes.
 
 Do the three tasks in order. Keep notes as you go — anything you had to guess, anything the docs didn't answer, anything that took longer than it should have.
 
@@ -22,7 +22,7 @@ Read the run summary. Write down, in your own words, what it actually checked an
 
 ## 3. Fix (15 min)
 
-The night before this exercise, the original author plants exactly one bug on a branch, from this list:
+The night before, the person who set the system up plants one bug on a branch, picked from this list:
 - a wrong workflow filename cited in a node README's "Run it by hand" or "Files this node touches" section
 - a `MONITORED` window in the heartbeat changed from its real value to something implausible
 - a misspelled secret name in a node README's "Secrets and variables" section

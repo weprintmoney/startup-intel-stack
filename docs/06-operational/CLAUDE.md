@@ -6,3 +6,5 @@ The system's memory. Contents:
 - `processes/` — how recurring operations work (integration sync procedures, approval flows)
 - `glossary.md` — team terms, product names, spellings agents must get right
 - `archive/` — stale/superseded docs; guarded by its own CLAUDE.md, never loaded for active work
+
+`README.md` — plain-language overview of this folder for people: what lives here, which files `/gtm-init` creates, and the first thing to do.

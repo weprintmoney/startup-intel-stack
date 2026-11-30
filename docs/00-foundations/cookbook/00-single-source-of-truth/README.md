@@ -8,11 +8,11 @@ last_reviewed: 2026-11-14
 
 # Single source of truth
 
-In this chapter you set up a docs folder that both you and Claude Code can trust. Every doc in it says who owns it, what state it's in and when someone last confirmed it. A script checks those rules on every change, and Claude Code loads a short map of the folder so it can find the right doc quickly.
+In this recipe you set up a docs folder that both you and Claude Code can trust. Every doc in it says who owns it, what state it's in and when someone last confirmed it. A script checks those rules on every change, and Claude Code loads a short map of the folder so it can find the right doc quickly.
 
 Do this before you build anything else. An agent that drafts from your docs repeats what they say, and it doesn't flag what it isn't sure of. One wrong doc ends up in every email and spec the agent writes from it, so fix the docs before you add the agent.
 
-The chapter assumes you're the only person who owns the system and that you use Claude Code. It describes the tools as they were in November 2026.
+The recipe assumes you're the only person who owns the system and that you use Claude Code. It describes the tools as they were in November 2026.
 
 ## The two prompts
 
@@ -84,11 +84,11 @@ The hook is working as designed here. It tells Claude about the problem but does
 
 **Unattended runs need the allowed commands passed in.** The allow rules in the committed settings let Claude run the check without asking, once you've accepted Claude Code's trust prompt for the folder. A scripted run doesn't show that prompt. In a folder you've never opened interactively, pass the same commands with `--allowedTools`. [11]
 
-## What this chapter doesn't do
+## What this recipe doesn't do
 
 - **It can't tell you whether a doc is true.** It tells you which docs have an owner, a source and a recent review.
 - **It enforces nothing until you turn the check on.** Your repository has to require the check on the default branch, with no bypass. Prompt 1 tells you which settings to change.
-- **It doesn't cover secrets, tokens or which paths an agent may touch.** A later chapter does.
+- **It doesn't cover secrets, tokens or which paths an agent may touch.** A later recipe does.
 - **It doesn't find two docs that contradict each other.** Keeping one home for each fact makes that rarer.
 
 ## Sources

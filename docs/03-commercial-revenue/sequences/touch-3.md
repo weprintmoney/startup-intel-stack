@@ -3,7 +3,7 @@ title: "Touch 3 — LinkedIn Connection Request"
 description: "Day 9 LinkedIn connection note shell. Founder voice. Hard 300-character limit. Sent manually — never automated."
 owner: ""
 status: template
-last_reviewed: "2026-08-06"
+last_reviewed: "2026-11-30"
 sequence_touch: 3
 day_offset: 9
 channel: linkedin
@@ -12,7 +12,7 @@ sender_voice: founder
 
 # Touch 3 — LinkedIn Connection Request
 
-> **HARD RULE:** only claims from `docs/04-marketing/content-ops/claims-vetted.md` may appear in this template or in generated drafts.
+> Product claims in this template and in drafts made from it come only from the vetted-claims list. [Why](README.md#product-claims-come-from-the-vetted-list).
 
 ## Channel note
 
@@ -39,7 +39,7 @@ This is a LinkedIn connection request note — hard 300-character limit. Not an 
 ```
 Hi {{first_name}} — sent you a note on {{company_name}}'s [their relevant
 surface area]. Building [your product, 5-8 words, claims-vetted framing]
-for [this segment]. Would love to connect.
+for [this segment]. Happy to connect if it's useful.
 — {{sender_name}}
 ```
 

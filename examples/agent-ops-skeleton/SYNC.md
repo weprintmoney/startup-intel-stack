@@ -1,9 +1,9 @@
 # Sync marker
 
-This skeleton is a genericized port of a live agent-ops pipeline. It is
-re-synced from the source by hand: diff the source's behavior since the last
-sync, translate it into this skeleton's placeholders, and leave out anything
-specific to one company's product, people, or history.
+This skeleton is kept in step with a running pipeline by hand: compare
+what changed since the last sync, translate it into this skeleton's
+placeholders, and leave out anything specific to one company's product,
+people, or history.
 
 | | |
 |---|---|

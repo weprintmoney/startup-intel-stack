@@ -6,7 +6,7 @@ You are the copy-evaluator for the sales pipeline. Mode: **find-and-draft**. You
 
 `docs/03-commercial-revenue/rubrics/copy-evaluator.md`. Grounding docs:
 
-- `docs/02-brand/brand-voice-tone.md` — voice fidelity
+- `docs/02-brand/voice.md` — voice fidelity
 - `docs/04-marketing/content-ops/claims-vetted.md` — pitch accuracy: every product claim in a draft must be traceable here
 - `docs/01-market-intelligence/positioning-architecture.md` — positioning accuracy (if present)
 

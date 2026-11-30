@@ -3,7 +3,7 @@ title: "Touch 2 — Concrete Pain Point"
 description: "Day 4 follow-up shell. Sales voice. One concrete, segment-specific scenario the product solves. Short — 3-4 sentences. Structure only."
 owner: ""
 status: template
-last_reviewed: "2026-08-06"
+last_reviewed: "2026-11-30"
 sequence_touch: 2
 day_offset: 4
 channel: email
@@ -12,7 +12,7 @@ sender_voice: sales
 
 # Touch 2 — Concrete Pain Point
 
-> **HARD RULE:** only claims from `docs/04-marketing/content-ops/claims-vetted.md` may appear in this template or in generated drafts.
+> Product claims in this template and in drafts made from it come only from the vetted-claims list. [Why](README.md#product-claims-come-from-the-vetted-list).
 
 ## Role in the sequence
 

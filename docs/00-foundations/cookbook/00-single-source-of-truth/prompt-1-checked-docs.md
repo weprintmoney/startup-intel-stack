@@ -10,7 +10,7 @@ last_reviewed: 2026-11-14
 
 This prompt makes your docs checkable before any agent depends on them. When it's done, every doc says who owns it, what state it's in and when someone last confirmed it. An approved doc also names who approved it and what it's based on. One script checks all of this, and the check fails when any of it is missing.
 
-Start with the docs because every agent you add later will read them and repeat what they say. The [chapter overview](README.md) explains each choice.
+Start with the docs because every agent you add later will read them and repeat what they say. The [recipe overview](README.md) explains each choice.
 
 ## What you'll have
 

@@ -3,7 +3,7 @@ title: "Touch 4 — Final Email"
 description: "Day 15 final email shell. Sales voice. Short, easy to reply to. One direct question — not a full pitch."
 owner: ""
 status: template
-last_reviewed: "2026-08-06"
+last_reviewed: "2026-11-30"
 sequence_touch: 4
 day_offset: 15
 channel: email
@@ -12,7 +12,7 @@ sender_voice: sales
 
 # Touch 4 — Final Email
 
-> **HARD RULE:** only claims from `docs/04-marketing/content-ops/claims-vetted.md` may appear in this template or in generated drafts.
+> Product claims in this template and in drafts made from it come only from the vetted-claims list. [Why](README.md#product-claims-come-from-the-vetted-list).
 
 ## Role in the sequence
 
@@ -40,7 +40,7 @@ Day 15. Last touch of the cold sequence. Its only job is to make replying easy �
 **Default:**
 
 ```
-Subject: {{company_name}} + [your product] — worth a look?
+Subject: {{company_name}} and [topic]: right time?
 
 Hi {{first_name}},
 
@@ -48,7 +48,7 @@ Quick note. [One sentence restating the single relevant idea for
 {{company_name}}, claims-vetted framing.] Curious if this is on your
 radar or if the timing's off.
 
-Either way, would love to hear your read on where {{company_name}} is
+Either way, I'd be glad to hear your read on where {{company_name}} is
 headed with this.
 
 [Sign-off], {{sender_name}}
@@ -64,7 +64,7 @@ Subject: Is this the wrong time?
 
 Hi {{first_name}},
 
-I've sent a couple of notes about [topic, 4-6 words] for {{company_name}}.
+[Topic, 4-6 words] may not be a priority at {{company_name}} right now.
 If the timing's off or this isn't the right fit, just let me know. Happy
 to reconnect when it makes sense.
 
@@ -87,8 +87,8 @@ Hi {{first_name}},
 One more note. [1-2 sentences: the vetted proof point and its link,
 straight from claims-vetted.md.]
 
-If [topic] is relevant to what {{company_name}} is building, I'd love
-20 minutes.
+If [topic] is relevant to what {{company_name}} is building, is it
+worth 20 minutes?
 
 [Sign-off], {{sender_name}}
 {{sender_title}}, {{company_name_own}}

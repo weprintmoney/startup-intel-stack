@@ -8,11 +8,11 @@ last_reviewed: 2026-11-14
 
 # Permissions and secrets
 
-In this chapter you limit what your agents can reach. You add a check that fails when a GitHub Actions job can reach too much, a names-only list of your secrets, and the sandbox, an operating-system limit on what Claude Code's shell commands can touch on your laptop.
+In this recipe you limit what your agents can reach. You add a check that fails when a GitHub Actions job can reach too much, a names-only list of your secrets, and the sandbox, an operating-system limit on what Claude Code's shell commands can touch on your laptop.
 
 Do this before you add more agents. What limits the damage an agent can do is what it can reach, so tokens, permissions and secrets come first.
 
-The chapter assumes you're the only person who owns the system and that you use Claude Code with GitHub Actions. It describes the tools as they were in November 2026, and it builds on the [single source of truth](../00-single-source-of-truth/README.md) and [terminus documents](../01-terminus-documents/README.md) chapters.
+The recipe assumes you're the only person who owns the system and that you use Claude Code with GitHub Actions. It describes the tools as they were in November 2026, and it builds on the [single source of truth](../00-single-source-of-truth/README.md) and [terminus documents](../01-terminus-documents/README.md) recipes.
 
 ## The two prompts
 
@@ -31,7 +31,7 @@ A job **reads outsider text** when a stranger can write something it reads. An i
 
 A job **holds power** when it has write permission or any secret other than the model key.
 
-Think of a small office. The person who opens the post reads letters from anyone, and that person doesn't carry the cheque book. A letter that says "pay this invoice today" reaches someone who can't pay it. Your workflows need the same split. The comparison has one limit. In an office you can see who does which job. A job that only read outsider text starts to hold power with one added line, and nothing looks different from the outside. That's why a check reads every workflow on every change.
+A careful small business splits the work this way. The person who opens the mail reads letters from anyone, and doesn't hold the checkbook, so a letter that says "pay this invoice today" reaches someone who can't pay it. Your workflows need the same split, and they're harder to watch than people. A job that only read outsider text starts to hold power with one added line, and nothing looks different from the outside. That's why a check reads every workflow on every change.
 
 The prompts rest on three ideas.
 
@@ -83,7 +83,7 @@ Now the same issue arrives. The stranger's line still reaches the agent, but the
 
 **Some GitHub settings depend on your plan.** Prompt 1 lists the repository settings to turn on and says which ones a private repository may not include.
 
-## What this chapter doesn't do
+## What this recipe doesn't do
 
 - **It doesn't detect instructions hidden in outsider text.** It limits what they can reach.
 - **An agent with no shell can still leak private files it can read.** It can copy them into its answer, or out through a web tool. Keep web tools out of jobs that read private data.
