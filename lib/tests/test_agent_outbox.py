@@ -1,6 +1,7 @@
 """Tests for lib/agent_outbox.py."""
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import subprocess
 import tempfile
@@ -105,7 +106,7 @@ class Commands(unittest.TestCase):
         a = self.args("pr", "--branch", "b", "--add", "docs", "--default-title", "t", "--repo-dir", str(self.d))
         rec = Recorder(staged=False)
         self.assertEqual(M.cmd_pr(a, rec), 0)
-        self.assertFalse(any(c[:2] == ["gh", "pr"] or c[:2] == ["git", "push"] for c in rec.calls))
+        self.assertFalse(any(c[:3] == ["gh", "pr", "create"] or c[:2] == ["git", "push"] for c in rec.calls))
         self.assertIn("opened=false", (self.d / "out.txt").read_text())
 
     def test_rerun_updates_the_open_pr_instead_of_opening_a_second(self):
@@ -113,6 +114,8 @@ class Commands(unittest.TestCase):
         rec = Recorder(open_pr="https://example.test/pr/7\n")
         self.assertEqual(M.cmd_pr(a, rec), 0)
         self.assertFalse(any(c[:3] == ["gh", "pr", "create"] for c in rec.calls))
+        push = next(c for c in rec.calls if c[:2] == ["git", "push"])
+        self.assertNotIn("-f", push)  # a reviewer's commits on the open PR are never replaced
         self.assertIn("url=https://example.test/pr/7", (self.d / "out.txt").read_text())
 
     def test_title_prefix_and_body_suffix_come_from_the_workflow(self):
@@ -133,7 +136,11 @@ class Commands(unittest.TestCase):
         env = {"GITHUB_WORKFLOW_REF": "o/r/.github/workflows/health-map.yml@refs/heads/main", 
                "GITHUB_SHA": "abcdef1234", "GITHUB_RUN_ID": "9", "GITHUB_REPOSITORY": "o/r",
                "GITHUB_EVENT_NAME": "schedule", "GITHUB_ACTOR": "x"}
-        self.assertEqual(M.trailers(a, env).splitlines(), [
+        with mock.patch.object(M, "pinned_cli", lambda: "9.9.9"):
+            self.assertIn("Agent-Harness: claude-code@9.9.9 (github-actions)", M.trailers(a, env).splitlines())
+        with mock.patch.object(M, "pinned_cli", lambda: ""):
+            got = M.trailers(a, env).splitlines()
+        self.assertEqual(got, [
             "Agent: health-map", "Agent-Model: model-x", "Agent-Instructions: agents/health-map/CLAUDE.md@abcdef1",
             "Agent-Run: https://github.com/o/r/actions/runs/9", "Triggered-By: cron"])
         env["GITHUB_EVENT_NAME"] = "workflow_dispatch"
@@ -156,6 +163,85 @@ class Commands(unittest.TestCase):
         self.assertEqual(M.cmd_issues(a, rec), 0)
         created = [c[c.index("--title") + 1] for c in rec.calls if c[:3] == ["gh", "issue", "create"]]
         self.assertEqual(created, ["New one", "New two"])
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+
+
+class RealGit(unittest.TestCase):
+    """The two paths where a wrong git sequence loses work, against real repositories."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        d = Path(self.tmp.name)
+        self.origin, self.work, self.other = d / "origin.git", d / "work", d / "other"
+        git(d, "init", "-q", "--bare", "-b", "main", str(self.origin))
+        for clone in (self.work, self.other):
+            git(d, "clone", "-q", str(self.origin), str(clone))
+            git(clone, "config", "user.name", "t")
+            git(clone, "config", "user.email", "t@example.test")
+        (self.work / "docs").mkdir()
+        (self.work / "docs/map.md").write_text("v1\n")
+        git(self.work, "add", "-A")
+        git(self.work, "commit", "-q", "-m", "init")
+        git(self.work, "push", "-q", "origin", "HEAD:main")
+        git(self.other, "pull", "-q", "origin", "main")
+        patcher = mock.patch.dict("os.environ", {"GITHUB_REF_NAME": "main", "GITHUB_OUTPUT": str(d / "out.txt")})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def other_pushes(self, text, branch="main"):
+        (self.other / "docs/map.md").write_text(text)
+        git(self.other, "commit", "-q", "-am", "someone else")
+        git(self.other, "push", "-q", "origin", f"HEAD:{branch}")
+
+    def test_push_that_conflicts_fails_instead_of_reporting_success(self):
+        self.other_pushes("theirs\n")
+        (self.work / "docs/map.md").write_text("ours\n")
+        with mock.patch.object(M.time, "sleep"):
+            rc = M.main(["push", "--add", "docs/map.md", "--commit-message", "m", "--repo-dir", str(self.work)])
+        self.assertEqual(rc, 1)
+        self.assertEqual(git(self.origin, "show", "main:docs/map.md"), "theirs\n")
+        out = Path(self.tmp.name) / "out.txt"
+        self.assertNotIn("pushed=true", out.read_text() if out.exists() else "")
+
+    def test_push_rebases_over_an_unrelated_commit(self):
+        (self.other / "docs/else.md").write_text("x\n")
+        git(self.other, "add", "-A")
+        git(self.other, "commit", "-q", "-m", "unrelated")
+        git(self.other, "push", "-q", "origin", "HEAD:main")
+        (self.work / "docs/map.md").write_text("ours\n")
+        with mock.patch.object(M.time, "sleep"):
+            rc = M.main(["push", "--add", "docs/map.md", "--commit-message", "m", "--repo-dir", str(self.work)])
+        self.assertEqual(rc, 0)
+        self.assertEqual(git(self.origin, "show", "main:docs/map.md"), "ours\n")
+        self.assertEqual(git(self.origin, "show", "main:docs/else.md"), "x\n")
+
+    def test_updating_an_open_pr_keeps_the_commits_already_on_its_branch(self):
+        git(self.other, "checkout", "-q", "-b", "refresh/1")
+        (self.other / "docs/review.md").write_text("a reviewer's fix\n")
+        git(self.other, "add", "-A")
+        git(self.other, "commit", "-q", "-m", "reviewer")
+        git(self.other, "push", "-q", "origin", "refresh/1")
+        (self.work / "docs/map.md").write_text("second run\n")
+
+        real_run = M.run
+
+        def runner(cmd, cwd=None, check=True):
+            if cmd[:3] == ["gh", "pr", "list"]:
+                return subprocess.CompletedProcess(cmd, 0, "https://example.test/pr/3\n", "")
+            if cmd[0] == "gh":
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            return real_run(cmd, cwd=cwd, check=check)
+        ap = argparse.Namespace(branch="refresh/1", add=["docs/map.md"], default_title="t", repo_dir=str(self.work),
+                                title_file=None, body_file=None, labels_file=None, allowed_labels="", label=None,
+                                title_prefix=None, body_suffix=None, commit_message=None, base="main", repo=None,
+                                model=None, instructions=None)
+        self.assertEqual(M.cmd_pr(ap, runner), 0)
+        self.assertEqual(git(self.origin, "show", "refresh/1:docs/review.md"), "a reviewer's fix\n")
+        self.assertEqual(git(self.origin, "show", "refresh/1:docs/map.md"), "second run\n")
 
 
 if __name__ == "__main__":

@@ -5,11 +5,12 @@ A weekly file pairing what we shipped with what moved in our ecosystem, for the 
 ## Read first
 
 - `company-profile.yaml` (`one_liner`, `icp.verticals`) and `docs/05-product/` for roadmap context, including milestones newly marked shipped.
-- `.agent-in/own-releases.json`: releases from the organization's public repositories in the last 7 days, fetched for you. It may be empty on a quiet week.
+- `.agent-in/own-repos.json`: the organization's public repositories. Read each one's changelog file on the web for entries from the last 7 days; prefer the changelog over releases, which many projects never publish.
+- `.agent-in/own-releases.json`: releases from those repositories in the last 7 days, fetched for you. Empty does not mean nothing shipped. If the repository list itself is empty, say in the file that the own-product sweep could not run.
 
 ## What to look for
 
-- **Own product.** What the releases file and `docs/05-product/` show as shipped in the last 7 days.
+- **Own product.** What the changelogs, the releases file and `docs/05-product/` show as shipped in the last 7 days.
 - **Ecosystem.** Standards bodies and partners relevant to our category (derive them from `docs/05-product/` and the positioning docs): announcements from the last 7 days our content should react to.
 
 ## Constraints

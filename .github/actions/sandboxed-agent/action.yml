@@ -99,7 +99,8 @@ runs:
         sudo install -d -o root -g root -m 0755 /tmp/agent-work /tmp/agent-work/repo
         sudo install -d -o agent -g agent -m 0700 /tmp/agent-work/scratch
         # A root-owned copy: readable by the agent, writable nowhere by default.
-        EXCL=(--exclude='.git' --exclude='node_modules' --exclude='__pycache__')
+        # Project settings stay out of the copy: an allow list there would widen every agent's tools.
+        EXCL=(--exclude='.git' --exclude='node_modules' --exclude='__pycache__' --exclude='.claude/settings.json' --exclude='.claude/settings.local.json')
         if [ -z "${READABLE//[[:space:]]/}" ]; then
           sudo rsync -a "${EXCL[@]}" "$SRC"/ /tmp/agent-work/repo/
         else
@@ -150,6 +151,9 @@ runs:
         ROLE: ${{ inputs.role }}
         FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
       run: |
+        # The runner starts this shell with -e. Turn it off: a non-zero exit from the CLI must reach
+        # the outcome handling below, or `fail-on-error: false` could never take effect.
+        set +e
         set -uo pipefail
         if printf '%s' "$ALLOWED_TOOLS" | tr ',' '\n' | grep -qx ' *Bash *'; then
           echo "::error::bare Bash is not allowed in a sandboxed agent; name the commands, e.g. Bash(jq:*)"; exit 1
@@ -168,6 +172,8 @@ runs:
         for n in $PASS_ENV; do ENVV+=("$n=${!n-}"); done
         # --tools removes every tool not named (Task, Edit, ...), so nothing rests on a permission prompt.
         TOOL_NAMES="$(printf '%s' "$ALLOWED_TOOLS" | tr ',' '\n' | sed -E 's/^ *//; s/\(.*$//; s/ *$//' | grep -v '^$' | sort -u | paste -sd, -)"
+        # A prompt file that opens with `---` frontmatter would be read as an option.
+        case "$PROMPT" in -*) PROMPT=$'\n'"$PROMPT" ;; esac
         FLAGS=(--tools "$TOOL_NAMES" --allowedTools "$ALLOWED_TOOLS" --max-turns "$MAX_TURNS" --output-format stream-json --verbose)
         [ -z "$MODEL" ] || FLAGS+=(--model "$MODEL")
         # shellcheck disable=SC2024

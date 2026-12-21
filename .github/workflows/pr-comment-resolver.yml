@@ -45,10 +45,19 @@ jobs:
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
         github.event.comment.author_association || github.event.review.author_association)
     steps:
-      - name: Checkout PR branch
+      # The action, the prompt and the model pins come from the base branch, so the resolver
+      # works on a PR whose branch predates them and a PR cannot change its own resolver.
+      - name: Checkout the base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          persist-credentials: false
+
+      - name: Checkout the PR branch
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.ref }}
+          path: pr
           fetch-depth: 0
           persist-credentials: false # the agent step must not find a token on disk
 
@@ -61,12 +70,12 @@ jobs:
           COMMENTER: ${{ github.actor }}
         run: |
           if [ -z "$COMMENT_BODY" ]; then echo "Empty review body — nothing to resolve"; exit 0; fi
-          mkdir -p .agent-in
+          mkdir -p pr/.agent-in
           {
             printf 'From: %s\nFile: %s\nLine: %s\n\n<<<COMMENT\n' "$COMMENTER" "$COMMENT_PATH" "$COMMENT_LINE"
             printf '%s\n' "$COMMENT_BODY"
             printf 'COMMENT>>>\n'
-          } > .agent-in/comment.md
+          } > pr/.agent-in/comment.md
           echo "ran=true" >> "$GITHUB_OUTPUT"
 
       # Only docs/ and leads/ are writable, so nothing else the agent touches comes back.
@@ -79,6 +88,7 @@ jobs:
         with:
           prompt-file: agents/pr-comment-resolver/CLAUDE.md
           allowed-tools: "Read,Edit,Write,Glob,Grep"
+          source-dir: ${{ github.workspace }}/pr
           writable: |
             docs/
             leads/
@@ -90,6 +100,7 @@ jobs:
       - name: Stage the resolver's changes
         id: changes
         if: steps.agent.outputs.outcome == 'success'
+        working-directory: pr
         run: |
           [ ! -f .agent-out/resolver-reply.md ] || cp .agent-out/resolver-reply.md "$RUNNER_TEMP/reply.md"
           git add -A -- docs leads
@@ -104,13 +115,17 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          COMMENTER: ${{ github.actor }}
+        working-directory: pr
         run: |
           git config user.name 'gtm-agent'
           git config user.email 'agent@users.noreply.github.com'
           git commit -q -m "Resolve review comment on PR #${{ github.event.pull_request.number }}
 
-          Agent: ci
-          Triggered-By: pr-comment-resolver.yml"
+          Agent: pr-comment-resolver
+          Agent-Model: $(jq -r '.models.worker // "unknown"' ../.claude-pins.json)
+          Agent-Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          Triggered-By: @$COMMENTER (review comment)"
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${HEAD_REF}"
 
       - name: Reply on the PR

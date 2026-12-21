@@ -26,6 +26,7 @@ jobs:
           EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
         with:
           allowed-tools: "Read,Write,Bash(python3 lib/exa_search.py:*),Bash(date:*)"
+          role: worker
 """
 
 
@@ -39,6 +40,21 @@ def problems(text: str) -> list[str]:
 class CheckFile(unittest.TestCase):
     def test_a_sandboxed_step_with_named_commands_passes(self):
         self.assertEqual(problems(GOOD), [])
+
+    def test_a_step_names_a_role_that_exists_or_a_model(self):
+        self.assertIn("names no `role`", problems(GOOD.replace("          role: worker\n", ""))[0])
+        self.assertEqual(problems(GOOD.replace("role: worker", "model: some-model")), [])
+        with mock.patch.object(pol, "ROLES", {"judge"}):
+            self.assertIn("role `worker` is not under `models`", problems(GOOD)[0])
+        with mock.patch.object(pol, "ROLES", {"worker"}):
+            self.assertEqual(problems(GOOD), [])
+
+    def test_pass_env_must_be_set_on_the_step_itself(self):
+        text = GOOD.replace("        with:\n", "        with:\n          pass-env: EXA_API_KEY FROM_JOB_ENV\n")
+        got = problems(text)
+        self.assertEqual(len(got), 1)
+        self.assertIn("FROM_JOB_ENV", got[0])
+        self.assertNotIn("EXA_API_KEY", got[0])
 
     def test_direct_claude_calls_are_flagged_whatever_the_flag_order(self):
         for cmd in ('claude -p "$(cat x.md)" --max-turns 5', 'claude --model x -p "hi" --allowedTools Bash',

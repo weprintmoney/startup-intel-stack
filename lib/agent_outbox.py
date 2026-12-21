@@ -26,10 +26,13 @@ An issue file is plain text: the title on the first line, a blank line, then the
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -82,6 +85,15 @@ def emit(**kv: str) -> None:
                 fh.write(f"{k}={v}\n")
 
 
+def named_files(paths: list[str], root: Path) -> list[str]:
+    """Every file under the named paths (each may be a glob or a directory), relative to root."""
+    out: set[str] = set()
+    for p in paths:
+        for m in root.glob(p):
+            out.update(str(f.relative_to(root)) for f in ([m] if m.is_file() else m.rglob("*")) if f.is_file())
+    return sorted(out)
+
+
 def stage(paths: list[str], cwd: str | None, runner=run) -> bool:
     """Stage the named paths (each may be a glob). True when something is staged."""
     root = Path(cwd or ".")
@@ -98,12 +110,22 @@ def identity(cwd: str | None, runner=run) -> None:
     runner(["git", "config", "user.email", "agent@users.noreply.github.com"], cwd=cwd)
 
 
+def pinned_cli(path: str = ".claude-pins.json") -> str:
+    try:
+        return str(json.loads(Path(path).read_text()).get("cli") or "")
+    except (OSError, ValueError):
+        return ""
+
+
 def trailers(a: argparse.Namespace, env=os.environ) -> str:
     """Provenance trailer block for a commit made by this run."""
     stem = Path(env.get("GITHUB_WORKFLOW_REF", "").split("@")[0]).stem or "ci"
     lines = [f"Agent: {stem}"]
     if getattr(a, "model", None):
         lines.append(f"Agent-Model: {a.model}")
+    cli = pinned_cli()
+    if cli:
+        lines.append(f"Agent-Harness: claude-code@{cli} (github-actions)")
     if getattr(a, "instructions", None):
         sha = env.get("GITHUB_SHA", "")[:7]
         lines.append(f"Agent-Instructions: {a.instructions}" + (f"@{sha}" if sha else ""))
@@ -120,6 +142,28 @@ def message(a: argparse.Namespace, subject: str) -> str:
     return f"{subject}\n\n{trailers(a)}"
 
 
+def switch_to_branch(a: argparse.Namespace, cwd: str | None, runner=run) -> str:
+    """Check out the PR branch with this run's files in place. Returns the open PR's URL, or ''."""
+    existing = runner(["gh", "pr", "list", "--head", a.branch, "--state", "open", "--json", "url", "--jq", ".[0].url"],
+                      cwd=cwd, check=False).stdout.strip()
+    if existing:
+        # The open PR may hold a reviewer's commits. Add this run's files to its branch; never replace it.
+        with tempfile.TemporaryDirectory() as keep:
+            root = Path(cwd or ".")
+            files = named_files(a.add, root)
+            for f in files:
+                (Path(keep) / f).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(root / f, Path(keep) / f)
+            runner(["git", "fetch", "-q", "origin", a.branch], cwd=cwd)
+            runner(["git", "checkout", "-q", "-f", "-B", a.branch, "FETCH_HEAD"], cwd=cwd)
+            for f in files:
+                (root / f).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(Path(keep) / f, root / f)
+    else:
+        runner(["git", "checkout", "-q", "-B", a.branch], cwd=cwd)
+    return existing
+
+
 def cmd_pr(a: argparse.Namespace, runner=run) -> int:
     cwd = a.repo_dir
     title = one_line(read(a.title_file), a.default_title or "")
@@ -129,16 +173,14 @@ def cmd_pr(a: argparse.Namespace, runner=run) -> int:
         print("::error::no PR title: the agent wrote none and the workflow gave no default")
         return 1
     identity(cwd, runner)
-    runner(["git", "checkout", "-q", "-B", a.branch], cwd=cwd)
+    existing = switch_to_branch(a, cwd, runner)
     if not stage(a.add, cwd, runner):
         print("outbox: none of the named paths changed; no PR")
         emit(opened="false")
         return 0
     runner(["git", "commit", "-q", "-m", message(a, a.commit_message or title)], cwd=cwd)
-    # A re-run on the same day reuses the branch name; the newer run wins.
-    runner(["git", "push", "-q", "-f", "-u", "origin", a.branch], cwd=cwd)
-    existing = runner(["gh", "pr", "list", "--head", a.branch, "--state", "open", "--json", "url", "--jq", ".[0].url"],
-                      cwd=cwd, check=False).stdout.strip()
+    # With no open PR, a leftover branch of the same name (a closed PR, an earlier failed run) is replaced.
+    runner(["git", "push", "-q", "-u", "origin", a.branch] + ([] if existing else ["-f"]), cwd=cwd)
     if existing:
         print(f"outbox: updated the open PR {existing}")
         emit(opened="true", url=existing, title=title, labels="")
@@ -177,7 +219,11 @@ def cmd_push(a: argparse.Namespace, runner=run) -> int:
             emit(pushed="true")
             return 0
         print(f"outbox: push rejected (attempt {attempt}/5); rebasing")
-        runner(["git", "pull", "-q", "--rebase", "origin", ref], cwd=a.repo_dir, check=False)
+        if runner(["git", "pull", "-q", "--rebase", "origin", ref], cwd=a.repo_dir, check=False).returncode != 0:
+            # A conflicted rebase leaves HEAD on the upstream tip; pushing that would "succeed" with nothing.
+            runner(["git", "rebase", "--abort"], cwd=a.repo_dir, check=False)
+            print("::error::the run's commit conflicts with a newer commit on the branch; nothing was pushed")
+            return 1
         time.sleep(attempt * 2)
     print("::error::could not push after 5 attempts")
     return 1

@@ -114,7 +114,8 @@ jobs:
           role: worker
           max-turns: "40"
 
-      - name: Open the pull request and tell the issue
+      - name: Open the pull request
+        id: pr
         if: steps.agent.outputs.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -124,11 +125,17 @@ jobs:
             --default-title "aeo: FAQ draft for gap #$ISSUE_NUMBER" --title-file /dev/null \
             --body-suffix "Closes #$ISSUE_NUMBER" \
             --add "docs/04-marketing/content-ops/drafts/faq/*.md" \
-            --instructions agents/aeo-gap-remediation/CLAUDE.md --model "$(jq -r '.models.worker // ""' .claude-pins.json)" \
-            | tee "$RUNNER_TEMP/outbox.txt"
-          URL=$(sed -n 's/^url=//p' "$RUNNER_TEMP/outbox.txt" | head -1)
-          if [ -n "$URL" ]; then
-            gh issue comment "$ISSUE_NUMBER" -R "$GITHUB_REPOSITORY" --body "AEO gap remediation draft opened as a PR. $URL"
+            --instructions agents/aeo-gap-remediation/CLAUDE.md --model "$(jq -r '.models.worker // ""' .claude-pins.json)"
+
+      - name: Tell the issue
+        if: steps.agent.outputs.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ matrix.issue }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+        run: |
+          if [ -n "$PR_URL" ]; then
+            gh issue comment "$ISSUE_NUMBER" -R "$GITHUB_REPOSITORY" --body "AEO gap remediation draft opened as a PR. $PR_URL"
           else
             python3 lib/agent_outbox.py comment --issue "$ISSUE_NUMBER"
           fi

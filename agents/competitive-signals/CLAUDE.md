@@ -19,5 +19,5 @@ For each competitor, the last 7 days: launches, pricing changes, funding, hiring
 
 ## Output
 
-- Write one file: `docs/01-market-intelligence/signals/<today>-competitive-signals.md`, with standard frontmatter. If a finding invalidates something in our positioning or competitive-landscape docs, put it at the top under `## Positioning impact`.
+- Write one file: `docs/01-market-intelligence/signals/<today>-competitive-signals.md`, with standard frontmatter (`title`, `description`, `owner`, `status: draft`, `last_reviewed`). If a finding invalidates something in our positioning or competitive-landscape docs, put it at the top under `## Positioning impact`.
 - The workflow commits the file. Write nowhere else.

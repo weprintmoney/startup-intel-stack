@@ -77,14 +77,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # The branch is named for the draft the agent added; no new draft means a hard stop.
-          SLUG=$(git ls-files --others --exclude-standard -- docs/04-marketing/content-ops/drafts/queue/ | sed -n 's#^.*/\([a-z0-9-]*\)\.md$#\1#p' | head -1)
-          if [ -z "$SLUG" ]; then
-            echo "::notice::no draft was written"; cat .agent-out/pr-body.md 2>/dev/null || true
+          QUEUE=docs/04-marketing/content-ops/drafts/queue
+          FILE=$(git status --porcelain --untracked-files=all -- "$QUEUE" | sed 's/^...//' | grep -E '\.mdx?$' | head -1)
+          if [ -z "$FILE" ]; then
+            echo "::notice::no draft was written; see .agent-out/pr-body.md in the agent's output for the hard stop it hit"
             echo "opened=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
+          # Branch names take a narrow character set; the file keeps the name the agent gave it.
+          SLUG=$(basename "$FILE" | sed -E 's/\.mdx?$//' | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-' | sed -E 's/-+/-/g; s/^-|-$//g')
           python3 lib/agent_outbox.py pr --branch "blog-draft/$(date -u +%F)-$SLUG" \
             --default-title "$SLUG" --title-prefix "blog-draft: $(date -u +%F)" \
-            --add "docs/04-marketing/content-ops/drafts/queue/$SLUG.md" \
+            --add "$FILE" \
             --add "docs/04-marketing/content-ops/drafts/_topic-history.md" \
             --instructions agents/blog-draft/CLAUDE.md --model "$(jq -r '.models.lead // ""' .claude-pins.json)"
 
@@ -93,6 +96,7 @@ jobs:
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           PR_URL: ${{ steps.pr.outputs.url }}
+        continue-on-error: true
         run: |
           if [ -z "$SLACK_WEBHOOK_URL" ]; then echo "SLACK_WEBHOOK_URL not set — skipping"; exit 0; fi
           curl -sS -X POST "$SLACK_WEBHOOK_URL" -H 'Content-type: application/json' \
