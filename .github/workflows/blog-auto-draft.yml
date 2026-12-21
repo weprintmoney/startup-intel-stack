@@ -70,6 +70,19 @@ jobs:
           role: lead
           max-turns: "80"
 
+      # A pull request opened with the workflow token does not start other workflows, so the
+      # claims check (claims-check.yml) is also run here and its result goes in the PR body.
+      - name: Check the draft against the vetted claims
+        if: steps.agent.outputs.outcome == 'success'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          mapfile -t DRAFTS < <(git status --porcelain --untracked-files=all -- docs/04-marketing/content-ops/drafts/queue | sed 's/^...//' | grep -E '\.mdx?$' | grep -v '/_' || true)
+          if [ "${#DRAFTS[@]}" -eq 0 ]; then exit 0; fi
+          pip install --quiet anthropic
+          { echo '## Claims check'; echo; echo '```'; python3 lib/claims_check.py "${DRAFTS[@]}" || true; echo '```'; } > "$RUNNER_TEMP/claims.md"
+          cat "$RUNNER_TEMP/claims.md"
+
       - name: Open the pull request
         id: pr
         if: steps.agent.outputs.outcome == 'success'
@@ -89,6 +102,7 @@ jobs:
             --default-title "$SLUG" --title-prefix "blog-draft: $(date -u +%F)" \
             --add "$FILE" \
             --add "docs/04-marketing/content-ops/drafts/_topic-history.md" \
+            --body-suffix "$(cat "$RUNNER_TEMP/claims.md" 2>/dev/null || true)" \
             --instructions agents/blog-draft/CLAUDE.md --model "$(jq -r '.models.lead // ""' .claude-pins.json)"
 
       - name: Notify draft ready

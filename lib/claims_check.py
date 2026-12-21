@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Claims check: does a content draft stay inside claims-vetted.md? Fact-level, not wording-level.
+
+  python3 lib/claims_check.py <draft.md> [...]
+  python3 lib/claims_check.py --changed-since origin/main      # drafts added or changed on this branch
+
+A model reads the draft against docs/04-marketing/content-ops/claims-vetted.md under the
+instructions in agents/claims-check/CLAUDE.md. It has no tools and sees only those two
+files and the draft. A rejection names the claims-vetted line it conflicts with, and this
+script confirms the quoted line really is in the file (`cited`), so a made-up citation shows.
+
+Model: `judge` in .claude-pins.json, or CLAIMS_CHECK_MODEL. Votes: CLAIMS_CHECK_VOTES
+(default 3); the verdict is the majority. Needs ANTHROPIC_API_KEY; skips without it.
+Exit codes: 0 all drafts pass (or nothing to check), 1 a draft failed or could not be checked.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+INSTRUCTIONS = REPO_ROOT / "agents/claims-check/CLAUDE.md"
+CLAIMS = REPO_ROOT / "docs/04-marketing/content-ops/claims-vetted.md"
+DRAFTS = "docs/04-marketing/content-ops/drafts/"
+CATEGORIES = ["retired-claim", "dropped-condition", "needs-sign-off", "competitor-uncited", "uncleared"]
+
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "verdict": {"type": "string", "enum": ["pass", "fail"]},
+        "conflicts": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "sentence": {"type": "string"},
+                    "category": {"type": "string", "enum": CATEGORIES},
+                    "section": {"type": "string"},
+                    "line": {"type": "string"},
+                    "reason": {"type": "string"},
+                },
+                "required": ["sentence", "category", "section", "line", "reason"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["verdict", "conflicts"],
+    "additionalProperties": False,
+}
+
+
+def pinned_model() -> str:
+    if os.environ.get("CLAIMS_CHECK_MODEL"):
+        return os.environ["CLAIMS_CHECK_MODEL"]
+    return json.loads((REPO_ROOT / ".claude-pins.json").read_text())["models"]["judge"]
+
+
+def strip_frontmatter(text: str) -> str:
+    return re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)
+
+
+def norm(text: str) -> str:
+    """Lowercase, straight quotes, no markdown emphasis, table pipes or code ticks, single spaces."""
+    text = text.replace("‘", "'").replace("’", "'").replace("“", '"').replace("”", '"')
+    text = re.sub(r"[*`_|]", " ", text).replace("\\", "")
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def is_cited(line: str, claims_text: str) -> bool:
+    """The quoted line appears in claims-vetted (ignoring markdown, quotes and a trailing period)."""
+    q = norm(line).strip(" .;:\"'")
+    return len(q) >= 8 and q in norm(claims_text)
+
+
+def not_ready(claims_text: str) -> bool:
+    """The file still carries its setup note: nothing has been vetted, so there is nothing to check against."""
+    return "SETUP NOTE" in claims_text
+
+
+def call_model(client, model: str, system: tuple[str, str], user: str) -> dict:
+    try:
+        resp = client.messages.create(
+            # Thinking counts against max_tokens; a cut-off reply is not valid JSON.
+            model=model, max_tokens=16000,
+            system=[{"type": "text", "text": system[0]},
+                    {"type": "text", "text": system[1], "cache_control": {"type": "ephemeral"}}],
+            # "high": at lower effort the verdict, the schema's first field, can be decided before any reasoning.
+            output_config={"effort": "high", "format": {"type": "json_schema", "schema": SCHEMA}},
+            messages=[{"role": "user", "content": user}],
+        )
+    except Exception as e:  # an API failure is reported per draft, not raised
+        return {"error": str(e)[:200]}
+    if resp.stop_reason in ("refusal", "max_tokens"):
+        return {"error": resp.stop_reason}
+    try:
+        return json.loads(next(b.text for b in resp.content if b.type == "text"))
+    except (StopIteration, json.JSONDecodeError) as e:
+        return {"error": f"unparseable: {e}"[:200]}
+
+
+class Checker:
+    def __init__(self, client, model: str, votes: int = 3, instructions: Path = INSTRUCTIONS, claims: Path = CLAIMS):
+        self.client, self.model, self.votes = client, model, votes
+        self.claims_text = claims.read_text()
+        self.system = (instructions.read_text(), f"<claims_vetted>\n{self.claims_text}\n</claims_vetted>")
+
+    def once(self, text: str, today: str) -> dict:
+        out = call_model(self.client, self.model, self.system, f"<today>{today}</today>\n<draft>\n{text}\n</draft>")
+        for c in out.get("conflicts", []):
+            c["cited"] = is_cited(c.get("line", ""), self.claims_text)
+        return out
+
+    def check(self, text: str, today: str | None = None) -> dict:
+        """Majority of `votes` runs. The first failing run's conflicts are kept for the report."""
+        today = today or dt.date.today().isoformat()
+        runs = [self.once(text, today) for _ in range(self.votes)]
+        ok = [r for r in runs if "error" not in r]
+        if not ok:
+            return {"error": runs[0]["error"]}
+        fails = [r for r in ok if r["verdict"] == "fail"]
+        verdict = "fail" if len(fails) * 2 > len(ok) else "pass"
+        return {"verdict": verdict, "conflicts": fails[0]["conflicts"] if verdict == "fail" else [],
+                "votes": [r["verdict"] for r in ok]}
+
+
+def format_result(name: str, r: dict) -> str:
+    if "error" in r:
+        return f"ERROR {name}: {r['error']}"
+    lines = [f"{'FAIL' if r['verdict'] == 'fail' else 'ok'}  {name}  (votes {'/'.join(r['votes'])})"]
+    for c in r["conflicts"]:
+        missing = "" if c.get("cited") else "  [line not found verbatim in claims-vetted.md]"
+        lines.append(f"  {c['category']}: \"{c['sentence']}\"")
+        lines.append(f"     conflicts with claims-vetted § {c['section']}: \"{c['line']}\"{missing}")
+        lines.append(f"     fix: {c['reason']}")
+    return "\n".join(lines)
+
+
+def changed_drafts(since: str, root: Path = REPO_ROOT) -> list[str]:
+    out = subprocess.run(["git", "diff", "--name-only", "--diff-filter=AM", f"{since}...HEAD", "--", DRAFTS],
+                         capture_output=True, text=True, cwd=root, check=True).stdout
+    return [p for p in out.splitlines() if p.endswith((".md", ".mdx")) and not Path(p).name.startswith("_")]
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("files", nargs="*")
+    ap.add_argument("--changed-since")
+    a = ap.parse_args(argv)
+    files = list(a.files) + (changed_drafts(a.changed_since) if a.changed_since else [])
+    if not files:
+        print("claims-check: nothing to check.")
+        return 0
+    if not_ready(CLAIMS.read_text()):
+        print(f"::error::{CLAIMS.relative_to(REPO_ROOT)} still carries its SETUP NOTE: no claim has been vetted, "
+              "so these drafts cannot be checked. Add vetted claims and delete the note.")
+        return 1
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        print("::warning::ANTHROPIC_API_KEY not set — the claims check did NOT run on these drafts.")
+        return 0
+    import anthropic
+
+    votes = int(os.environ.get("CLAIMS_CHECK_VOTES", "3"))
+    checker = Checker(anthropic.Anthropic(max_retries=4), pinned_model(), votes)
+    failed = 0
+    for f in files:
+        path = Path(f) if Path(f).is_absolute() else REPO_ROOT / f
+        r = checker.check(strip_frontmatter(path.read_text()))
+        print(format_result(f, r))
+        failed += "error" in r or r["verdict"] == "fail"
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
