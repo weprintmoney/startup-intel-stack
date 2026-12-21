@@ -20,9 +20,10 @@ Exa is a fallback that measures whether the brand surfaces in web search results
 a proxy for a chatbot answer, and the results say so.
 
 Writes <out-dir>/<date>-aeo-results.json (schemas/aeo-results.schema.json) and a .md
-summary beside it. Exit codes: 0 completed; 2 nothing could run (no queries, no engine
-key); 3 completed but an engine failed every call, so a dead key or a retired endpoint
-cannot sit behind a green run.
+summary beside it. Exit codes: 0 completed; 2 nothing to do (no queries file, or no engine
+that is both keyed and configured); 3 completed but an engine failed every call, so a dead
+key or a retired endpoint cannot sit behind a green run; 4 the queries file or the results
+are invalid. An engine that fails three calls in a row is not asked again in that run.
 """
 
 from __future__ import annotations
@@ -41,8 +42,10 @@ from pathlib import Path
 
 import yaml
 
-TIMEOUT_S = 120
-RETRIES = 3
+TIMEOUT_S = 90
+RETRIES = 2
+RETRY_WAIT_MAX = 20
+GIVE_UP_AFTER = 3  # consecutive failed calls before an engine is left alone for the rest of the run
 ANSWER_MAX = 6000
 ENGINE_LABELS = {"openai": "ChatGPT", "perplexity": "Perplexity", "exa": "Fallback engine (Exa)"}
 KEY_ENV = {"openai": "OPENAI_API_KEY", "perplexity": "PERPLEXITY_API_KEY", "exa": "EXA_API_KEY"}
@@ -112,7 +115,7 @@ def _post(url: str, payload: dict, api_key: str, opener=urllib.request.urlopen) 
             if attempt == RETRIES or not (e.code == 429 or e.code >= 500):
                 raise
             wait = e.headers.get("Retry-After") if e.headers else None
-            time.sleep(min(float(wait) if wait and wait.isdigit() else 2**attempt + random.random(), 60))
+            time.sleep(min(float(wait) if wait and wait.isdigit() else 2**attempt + random.random(), RETRY_WAIT_MAX))
     raise RuntimeError("unreachable")
 
 
@@ -185,13 +188,24 @@ def ask_exa(query: str, settings: dict, key: str, post=None) -> dict:
 ASK = {"openai": ask_openai, "perplexity": ask_perplexity, "exa": ask_exa}
 
 
-def engines_to_run(configured: dict, env=os.environ) -> list[str]:
-    """Answer engines with a key; Exa only when none of them can run."""
+def engines_to_run(configured: dict, env=os.environ) -> tuple[list[str], list[str]]:
+    """(engines to ask, notes). Answer engines that have a key and their settings; Exa only when none can run.
+
+    An engine that is keyed but not configured is left out with a note. It is not "down":
+    a queries file written before the `engines` block existed must not turn the run red."""
     wanted = configured or {"openai": {}, "perplexity": {}, "exa": {}}
-    real = [e for e in ("openai", "perplexity") if e in wanted and env.get(KEY_ENV[e])]
+    real, notes = [], []
+    for e in ("openai", "perplexity"):
+        if e not in wanted or not env.get(KEY_ENV[e]):
+            continue
+        if e == "openai" and not (wanted.get(e) or {}).get("model"):
+            notes.append("OPENAI_API_KEY is set but engines.openai.model is not; the OpenAI engine was not asked."
+                         " Set the model in the queries file.")
+            continue
+        real.append(e)
     if real:
-        return real
-    return ["exa"] if "exa" in wanted and env.get("EXA_API_KEY") else []
+        return real, notes
+    return (["exa"] if "exa" in wanted and env.get("EXA_API_KEY") else []), notes
 
 
 def ask(engine: str, query: str, settings: dict, key: str) -> dict:
@@ -207,10 +221,15 @@ def ask(engine: str, query: str, settings: dict, key: str) -> dict:
 
 def run_checks(cfg: dict, engines: list[str], asker=ask, env=os.environ) -> list[dict]:
     checks = []
+    streak = dict.fromkeys(engines, 0)  # consecutive failures; a dead key must not eat the job's time budget
     for q in cfg["queries"]:
         for engine in engines:
             settings = (cfg["engines"].get(engine) or {}) if isinstance(cfg["engines"], dict) else {}
-            a = asker(engine, q["text"], settings, env.get(KEY_ENV[engine], ""))
+            if streak[engine] >= GIVE_UP_AFTER:
+                a = _answer(error=f"not asked: the engine failed {GIVE_UP_AFTER} calls in a row")
+            else:
+                a = asker(engine, q["text"], settings, env.get(KEY_ENV[engine], ""))
+                streak[engine] = streak[engine] + 1 if a["error"] else 0
             check = {"query_id": str(q["id"]), "engine": engine, "model": a["model"], "error": a["error"],
                      "hit": None, "position": None, "competitors": [], "cited_urls": a["cited_urls"][:20],
                      "answer": a["text"][:ANSWER_MAX]}
@@ -236,6 +255,7 @@ def summarize(cfg: dict, checks: list[dict], engines: list[str], date: str, prev
             named = list(dict.fromkeys(n for c in rows if not c["hit"] for n in c["competitors"]))
             gaps.append({"query_id": str(q["id"]), "text": q["text"], "priority": q.get("priority"),
                          "engines_missed": missed, "answered_instead": named})
+    gaps.sort(key=lambda g: {"critical": 0, "high": 1}.get(g["priority"], 2))  # stable: file order within a priority
     threshold = cfg.get("alert_threshold_pct")
 
     def models(engine: str) -> list[str]:
@@ -321,6 +341,15 @@ def previous_result(out_dir: Path, date: str) -> dict | None:
     return None
 
 
+def schema_problems(result: dict) -> list[str]:
+    """Check this run's own output, and nothing else in the repo, before it is committed."""
+    from jsonschema import Draft202012Validator, FormatChecker
+
+    schema = json.loads((Path(__file__).resolve().parent.parent / "schemas/aeo-results.schema.json").read_text())
+    errs = Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(result)
+    return [f"{e.json_path}: {e.message}" for e in errs]
+
+
 def cmd_run(a: argparse.Namespace) -> int:
     qpath = Path(a.queries)
     if not qpath.is_file():
@@ -328,15 +357,21 @@ def cmd_run(a: argparse.Namespace) -> int:
         return 2
     cfg = load_config(qpath)
     if not cfg["queries"] or not cfg["brand_terms"]:
-        print(f"::error::{qpath} needs at least one query and one brand term")
-        return 2
-    engines = engines_to_run(cfg["engines"] if isinstance(cfg["engines"], dict) else {})
+        print(f"::error::{qpath} needs at least one query (with id and text) and one brand term")
+        return 4
+    engines, notes = engines_to_run(cfg["engines"] if isinstance(cfg["engines"], dict) else {})
+    for note in notes:
+        print(f"::warning::{note}")
     if not engines:
         print("::notice::no engine key is set (OPENAI_API_KEY, PERPLEXITY_API_KEY or EXA_API_KEY); nothing to check")
         return 2
     date = a.date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     out_dir = Path(a.out_dir)
     result = summarize(cfg, run_checks(cfg, engines), engines, date, previous_result(out_dir, date))
+    problems = schema_problems(result)
+    if problems:
+        print("::error::the results do not match schemas/aeo-results.schema.json: " + "; ".join(problems[:5]))
+        return 4
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / f"{date}-aeo-results.json").write_text(json.dumps(result, indent=2) + "\n")
     (out_dir / f"{date}-aeo-results.md").write_text(markdown(result))

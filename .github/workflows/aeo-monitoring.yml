@@ -46,29 +46,43 @@ jobs:
           # content ops run in every mode; no skip
           if [ -f docs/04-marketing/aeo/queries.yaml ]; then echo "queries=true" >> "$GITHUB_OUTPUT"; else echo "queries=false" >> "$GITHUB_OUTPUT"; fi
 
-      # First run: no query set yet. Propose one for a person to edit and merge.
+      # First run: no query set yet. Propose one for a person to edit and merge, once.
+      - name: Look for an open proposal
+        id: proposal
+        if: steps.gate.outputs.queries == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          URL=$(gh pr list -R "$GITHUB_REPOSITORY" --head aeo-queries/proposal --state open --json url --jq '.[0].url // ""')
+          if [ -n "$URL" ]; then echo "::notice::the proposed query set is waiting for review: $URL"; fi
+          echo "open=$([ -n "$URL" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       - name: Propose a query set
         id: propose
-        if: steps.gate.outputs.queries == 'false'
+        if: steps.gate.outputs.queries == 'false' && steps.proposal.outputs.open == 'false'
         uses: ./.github/actions/sandboxed-agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
           prompt-file: agents/aeo-queries/CLAUDE.md
           allowed-tools: "Read,Write,Glob,Grep"
+          readable: |
+            company-profile.yaml
+            docs/01-market-intelligence/
+            docs/04-marketing/aeo/
           writable: |
             docs/04-marketing/aeo/queries.yaml
           role: worker
           max-turns: "30"
 
       - name: Open the query-set pull request
-        if: steps.gate.outputs.queries == 'false' && steps.propose.outputs.outcome == 'success'
+        if: steps.propose.outputs.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 -c "import yaml,sys; d=yaml.safe_load(open('docs/04-marketing/aeo/queries.yaml')); sys.exit(0 if d.get('queries') and d.get('brand_terms') else 1)" \
             || { echo "::error::the proposed queries.yaml is not usable"; exit 1; }
-          python3 lib/agent_outbox.py pr --branch "aeo-queries/$(date -u +%F)" \
+          python3 lib/agent_outbox.py pr --branch "aeo-queries/proposal" \
             --default-title "aeo: proposed query set" --title-file /dev/null \
             --add "docs/04-marketing/aeo/queries.yaml" \
             --instructions agents/aeo-queries/CLAUDE.md --model "$(jq -r '.models.worker // ""' .claude-pins.json)"
@@ -82,16 +96,17 @@ jobs:
           EXA_API_KEY: ${{ secrets.EXA_API_KEY || secrets.EXA_AI_API }}
         run: |
           pip install --quiet pyyaml "jsonschema[format]"
-          if [ -z "$OPENAI_API_KEY" ] && [ -z "$PERPLEXITY_API_KEY" ] && [ -n "$EXA_API_KEY" ]; then pip install --quiet exa-py==2.14.0; fi
+          if [ -n "$EXA_API_KEY" ]; then pip install --quiet exa-py==2.14.0; fi
+          DATE=$(date -u +%F) # one date for the whole step: a run that crosses midnight still finds its file
           set +e
-          python3 lib/aeo_score.py run
+          python3 lib/aeo_score.py run --date "$DATE"
           RC=$?
           set -e
           echo "rc=$RC" >> "$GITHUB_OUTPUT"
+          # 2: nothing to do (no engine keyed and configured). 4: the queries file or the results are invalid.
           if [ "$RC" = 2 ]; then echo "ran=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           [ "$RC" = 0 ] || [ "$RC" = 3 ] || exit "$RC"
-          FILE="docs/04-marketing/aeo/$(date -u +%F)-aeo-results.json"
-          python3 lib/validate_data.py full
+          FILE="docs/04-marketing/aeo/$DATE-aeo-results.json"
           {
             echo "ran=true"
             echo "file=$FILE"
@@ -112,7 +127,7 @@ jobs:
           FILE: ${{ steps.score.outputs.file }}
         run: |
           if [ -z "$SLACK_WEBHOOK_URL" ]; then echo "SLACK_WEBHOOK_URL not set — skipping"; exit 0; fi
-          MSG=$(jq -r '"AEO coverage \(.coverage_pct)% is below the \(.alert_threshold_pct)% threshold (\(.hits)/\(.checks_answered) checks). Top missed: " + ([.gaps[:3][].text] | join("; "))' "$FILE")
+          MSG=$(jq -r '"AEO coverage \(.coverage_pct)% is below the \(.alert_threshold_pct)% threshold (\(.hits)/\(.checks_answered) checks)." + (if (.gaps | length) > 0 then " Top missed: " + ([.gaps[:3][].text] | join("; ")) else "" end)' "$FILE")
           curl -sS -X POST "$SLACK_WEBHOOK_URL" -H 'Content-type: application/json' -d "$(jq -n --arg text "$MSG" '{text: $text}')"
 
       - name: Write the gap issues
@@ -125,6 +140,11 @@ jobs:
           prompt-file: agents/aeo-gaps/CLAUDE.md
           allowed-tools: "Read,Write,Glob,Grep"
           task: "The results file for this run is ${{ steps.score.outputs.file }}."
+          # The answers in the results file came from the web. The agent sees only what it needs.
+          readable: |
+            ${{ steps.score.outputs.file }}
+            docs/01-market-intelligence/positioning.md
+            docs/04-marketing/content-ops/claims-vetted.md
           writable: |
             .agent-out/issues/
           role: worker

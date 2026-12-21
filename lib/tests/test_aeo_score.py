@@ -39,11 +39,17 @@ class Scoring(unittest.TestCase):
 
 
 class Engines(unittest.TestCase):
-    def test_exa_runs_only_when_no_answer_engine_has_a_key(self):
-        self.assertEqual(A.engines_to_run({}, {"OPENAI_API_KEY": "k", "EXA_API_KEY": "k"}), ["openai"])
-        self.assertEqual(A.engines_to_run({}, {"EXA_API_KEY": "k"}), ["exa"])
-        self.assertEqual(A.engines_to_run({"openai": {}}, {"EXA_API_KEY": "k"}), [])
-        self.assertEqual(A.engines_to_run({}, {}), [])
+    def test_exa_runs_only_when_no_answer_engine_can_run(self):
+        oa = {"openai": {"model": "m"}, "perplexity": {}, "exa": {}}
+        self.assertEqual(A.engines_to_run(oa, {"OPENAI_API_KEY": "k", "EXA_API_KEY": "k"})[0], ["openai"])
+        self.assertEqual(A.engines_to_run({}, {"EXA_API_KEY": "k"})[0], ["exa"])
+        self.assertEqual(A.engines_to_run({"openai": {"model": "m"}}, {"EXA_API_KEY": "k"})[0], [])
+        self.assertEqual(A.engines_to_run({}, {})[0], [])
+
+    def test_a_keyed_engine_with_no_model_is_skipped_with_a_note_not_counted_as_down(self):
+        engines, notes = A.engines_to_run({}, {"OPENAI_API_KEY": "k", "EXA_API_KEY": "k"})
+        self.assertEqual(engines, ["exa"])
+        self.assertIn("engines.openai.model", notes[0])
 
     def test_openai_needs_a_configured_model_and_reports_the_served_one(self):
         self.assertIn("engines.openai.model", A.ask_openai("q", {}, "k")["error"])
@@ -85,6 +91,29 @@ class Run(unittest.TestCase):
         md = A.markdown(r)
         self.assertIn("| 1 | best widget db | HIT (#1) | error |", md)
         self.assertIn("25.0% on 2025-12-29 to 50.0% now (+25.0 points)", md)
+
+    def test_an_engine_that_keeps_failing_is_left_alone(self):
+        calls = []
+
+        def asker(engine, query, settings, key):
+            calls.append(engine)
+            return A._answer(error="HTTP 429")
+        cfg = dict(CFG, queries=[{"id": f"q{i}", "text": "t"} for i in range(6)])
+        checks = A.run_checks(cfg, ["openai"], asker, {})
+        self.assertEqual(len(calls), A.GIVE_UP_AFTER)
+        self.assertEqual(len(checks), 6)
+        self.assertIn("not asked", checks[-1]["error"])
+
+    def test_gaps_are_ordered_critical_first(self):
+        cfg = dict(CFG, queries=[{"id": "h", "text": "widget db companies", "priority": "high"},
+                                 {"id": "c", "text": "widget db vendors", "priority": "critical"}])
+        r = A.summarize(cfg, A.run_checks(cfg, ["openai"], self.asker, {}), ["openai"], "2026-01-05", None)
+        self.assertEqual([g["query_id"] for g in r["gaps"]], ["c", "h"])
+
+    def test_a_queries_file_with_no_usable_query_is_an_error_not_a_quiet_skip(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "q.yaml").write_text("queries:\n  - text: no id\n")
+            self.assertEqual(A.main(["run", "--queries", f"{d}/q.yaml", "--out-dir", d]), 4)
 
     def test_high_priority_miss_is_a_gap(self):
         cfg = dict(CFG, queries=[{"id": "q2", "text": "widget db companies", "priority": "high"}])

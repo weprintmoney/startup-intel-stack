@@ -1,9 +1,8 @@
 # AEO monitoring — tracked buyer queries. COPY THIS FILE TO queries.yaml AND EDIT.
 #
-# aeo-monitoring.yml reads docs/04-marketing/aeo/queries.yaml when present (falling
-# back to the newest *-aeo-results.md, then to queries generated from the profile)
-# so the query set is stable week to week and edited in one place. Keep ids stable
-# so history stays comparable.
+# aeo-monitoring.yml checks the queries in docs/04-marketing/aeo/queries.yaml. Until that
+# file exists it checks nothing and proposes one in a pull request (reusing the query list
+# from your newest results file if you have one). Keep ids stable so history stays comparable.
 #
 # alert_threshold_pct: post an alert when the brand appears in fewer than X% of checks
 # target_coverage_pct: the 6-month goal — raise it as content lands

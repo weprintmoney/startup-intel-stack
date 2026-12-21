@@ -6,6 +6,7 @@ Proposes the first `docs/04-marketing/aeo/queries.yaml`: the buyer questions the
 
 - `company-profile.yaml`: company name, domain, `one_liner`, `icp`, `competitors`.
 - `docs/01-market-intelligence/positioning.md` and `buyer-personas.md`, if they exist.
+- Earlier `docs/04-marketing/aeo/*-aeo-results.md` files, if any. An instance that was already monitoring has its query list in the newest one: reuse those queries word for word, with their ids, so the history stays comparable, and add nothing unless the list is shorter than 10.
 - `docs/04-marketing/aeo/queries.example.yaml`: the format. Keep its top-level keys, including the `engines` block.
 
 ## Constraints
