@@ -21,6 +21,7 @@ One JSON Schema (Draft 2020-12) per data-file shape, validated by
 | `suppression/list.jsonl` (JSON Lines) | `suppression-line` | `reason` enum must stay in sync with `lib/suppression.py`'s `VALID_REASONS` |
 | `sends/daily-count.json` (one object) | `daily-count` | Overwritten in place, not a per-day log |
 | `sends/outcomes.jsonl` (JSON Lines) | `outcome-line` | Manual-send outcomes: `touch_sent` / `replied` / `booked` / `no_response` / `do_not_contact` / `note`, written by `lead-issue-sync.yml` from `lead` issues or appended by hand |
+| `docs/04-marketing/aeo/*-aeo-results.json` (one object per file) | `aeo-results` | One answer-engine check run from `lib/aeo_score.py`: every check with the engine's reported model id, hit, position and competitors named |
 
 Not schema'd: `sends/manual/*.md` (rendered packets — prose, regenerated from the queue files), and any additional per-instance data directories you add that
 don't yet have a producer, or that are working notes rather than a

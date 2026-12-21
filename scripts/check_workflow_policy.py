@@ -47,7 +47,6 @@ WEB_TOOLS = {"WebSearch", "WebFetch"}
 _SCRIPT = re.compile(r"^python3 (lib|scripts)/[A-Za-z0-9_]+\.py$")
 DIRECT_CALL = "calls `claude` directly; use the sandboxed-agent action"
 PENDING: set[str] = {
-    "aeo-monitoring.yml",
     "apify-ingest.yml",
     "dedup-review.yml",
     "enrichment.yml",

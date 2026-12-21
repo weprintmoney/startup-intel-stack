@@ -42,6 +42,8 @@ These run in every mode. Each writes a file; its workflow opens the pull request
 | conference-tracker | `conference-tracker.yml` | `conference-tracker.md` with CFP deadlines (PR) |
 | weekly-digest | `weekly-digest.yml` | the week's signals as at most three decisions (PR, chat summary) |
 | blog-draft | `blog-auto-draft.yml` | one draft per run, following the content runbook (PR) |
+| aeo-gaps | `aeo-monitoring.yml` | one `aeo-gap` issue per missed critical or high query, from results scored by `lib/aeo_score.py` |
+| aeo-queries | `aeo-monitoring.yml` | a proposed `queries.yaml` on the first run (PR) |
 | aeo-gap-remediation | `aeo-gap-remediation.yml` | one FAQ draft per `aeo-gap` issue (PR) |
 | health-map | `health-map.yml` | `docs/04-marketing/health-map.md`, committed |
 | pr-comment-resolver | `pr-comment-resolver.yml` | the change a reviewer asked for on an agent's PR, plus a reply |

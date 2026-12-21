@@ -1,23 +1,23 @@
 # AEO (Answer Engine Optimization) Monitoring. Checks whether the company appears
-# in LLM / answer-engine responses to the buyer queries that matter for its category,
-# writes a dated results file, and files an "aeo-gap" issue for each miss so
-# aeo-gap-remediation.yml can draft targeted content.
+# in answer-engine responses to the buyer queries that matter for its category,
+# writes dated results, and files an "aeo-gap" issue for each critical or high miss
+# so aeo-gap-remediation.yml can draft targeted content.
 #
-# Simplified from a source pipeline that used a custom checker script with dedicated
-# OpenAI + Perplexity keys and a state branch. Here a single agent run does the
-# checks (using OPENAI_API_KEY / PERPLEXITY_API_KEY directly when present, degrading
-# to Exa or web search when not) and compares against the previous dated results file.
+# Scoring is code (lib/aeo_score.py): hit by substring match, position of the first
+# brand mention, competitors named, and the model id each engine reported. The agent
+# only writes the gap issues, from the scored results, and files nothing itself.
 #
-# Query set: docs/04-marketing/aeo/queries.yaml when present (ids, segments,
-# priorities, brand_terms, competitor_terms, alert_threshold_pct); otherwise the
-# newest docs/04-marketing/aeo/*-aeo-results.md; otherwise generated from the profile.
+# Query set: docs/04-marketing/aeo/queries.yaml (ids, segments, priorities,
+# brand_terms, competitor_terms, engines, alert_threshold_pct). When it does not
+# exist yet, the run proposes one in a pull request and checks nothing.
 #
 # Mode: docs-only — content ops run in every mode; nothing here touches contact data.
-# Required secrets: ANTHROPIC_API_KEY (skips gracefully if absent).
+# Required secrets: ANTHROPIC_API_KEY for the gap issues and the proposed query set
+#                   (scoring runs without it).
 # Optional secrets: OPENAI_API_KEY, PERPLEXITY_API_KEY (real answer engines),
-#                   EXA_API_KEY or EXA_AI_API (fallback engine when the two above are
-#                   absent — measures whether the brand surfaces in web-grounded
-#                   results, which is a proxy, not a chatbot answer),
+#                   EXA_API_KEY or EXA_AI_API (fallback when neither is set — measures
+#                   whether the brand surfaces in web search results, a proxy, not a
+#                   chatbot answer),
 #                   SLACK_WEBHOOK_URL (below-threshold and failure notifications).
 name: AEO Monitoring
 
@@ -29,11 +29,12 @@ on:
 permissions:
   contents: write
   issues: write
+  pull-requests: write # the proposed query set, on a first run
 
 jobs:
   aeo-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -43,92 +44,107 @@ jobs:
           MODE=$(yq '.company.mode // .company.stage // ""' company-profile.yaml)
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
           # content ops run in every mode; no skip
-          echo "run=true" >> "$GITHUB_OUTPUT"
+          if [ -f docs/04-marketing/aeo/queries.yaml ]; then echo "queries=true" >> "$GITHUB_OUTPUT"; else echo "queries=false" >> "$GITHUB_OUTPUT"; fi
 
-      - name: Resolve query source
-        if: steps.gate.outputs.run == 'true'
-        id: q
-        run: |
-          if [ -f docs/04-marketing/aeo/queries.yaml ]; then
-            echo "source=docs/04-marketing/aeo/queries.yaml" >> "$GITHUB_OUTPUT"
-          else
-            latest=$(find docs/04-marketing/aeo -maxdepth 1 -name '*-aeo-results.md' 2>/dev/null | sort | tail -1)
-            echo "source=${latest}" >> "$GITHUB_OUTPUT"
-          fi
-          echo "Query source: $(grep source= "$GITHUB_OUTPUT" | tail -1)"
-
-      - name: Install Exa CLI dependency
-        if: steps.gate.outputs.run == 'true'
-        run: pip install exa-py==2.14.0 pyyaml
-
-      - name: Ensure aeo-gap label exists
-        if: steps.gate.outputs.run == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh label create "aeo-gap" \
-            --description "AEO gap — company not appearing in answer-engine responses" \
-            --color "E4E669" \
-            --repo "${{ github.repository }}" 2>/dev/null || true
-
-      - name: Run AEO check agent
-        if: steps.gate.outputs.run == 'true'
+      # First run: no query set yet. Propose one for a person to edit and merge.
+      - name: Propose a query set
+        id: propose
+        if: steps.gate.outputs.queries == 'false'
+        uses: ./.github/actions/sandboxed-agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          PERPLEXITY_API_KEY: ${{ secrets.PERPLEXITY_API_KEY }}
-          EXA_API_KEY: ${{ secrets.EXA_API_KEY || secrets.EXA_AI_API }} # optional fallback engine; either name
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-          AEO_QUERY_SOURCE: ${{ steps.q.outputs.source }}
+        with:
+          prompt-file: agents/aeo-queries/CLAUDE.md
+          allowed-tools: "Read,Write,Glob,Grep"
+          writable: |
+            docs/04-marketing/aeo/queries.yaml
+          role: worker
+          max-turns: "30"
+
+      - name: Open the query-set pull request
+        if: steps.gate.outputs.queries == 'false' && steps.propose.outputs.outcome == 'success'
+        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "ANTHROPIC_API_KEY not set — skipping"; exit 0; fi
-          npm install -g @anthropic-ai/claude-code
-          claude -p "Run the AEO check for this company. Never print secret values.
-          1. Read company-profile.yaml (company name, domain, one_liner, icp,
-             competitors) and docs/01-market-intelligence/positioning.md if it exists.
-          2. Load the query set from \$AEO_QUERY_SOURCE:
-             - If it ends in queries.yaml: use every queries[].text VERBATIM and carry
-               id, segment and priority into the results table. A case-insensitive
-               substring match of any brand_terms entry in an answer is a HIT. Record
-               which competitor_terms appear in each answer under 'who answered
-               instead'. Use its alert_threshold_pct.
-             - Else if it names a results file: reuse that file's query list so results
-               stay comparable; treat the company name and domain as the brand terms.
-             - Else (no source at all): build 10-15 buyer-intent queries from the
-               profile and positioning doc and write them as the first results file.
-          3. For each query, check whether the brand appears in the answer:
-             - OpenAI API via curl when OPENAI_API_KEY is set (model gpt-4o-mini,
-               temperature 0, the query as the only user message).
-             - Perplexity API via curl when PERPLEXITY_API_KEY is set (model sonar).
-             - If NEITHER key is set, use the fallback engine and say so in the file:
-               run python3 lib/exa_search.py '<query>' --num-results 10 when
-               EXA_API_KEY is set, else WebSearch; a HIT means a brand_terms entry or
-               the company domain appears in the top results' titles, URLs or
-               highlights. Label that column 'Fallback engine (Exa)' or 'Fallback
-               engine (WebSearch)' — it measures web-grounded visibility, a proxy for
-               chatbot answers, and the file must state that plainly.
-          4. Write docs/04-marketing/aeo/\$(date +%F)-aeo-results.md with standard
-             frontmatter (title, description, owner, status: draft, last_reviewed) and
-             these sections: '## Queries' (table: #, id, query, segment, priority),
-             '## Results' (table: #, query, one column per engine actually used, who
-             answered instead), '## Coverage' (hits / checks, percentage, the alert
-             threshold, and a 'Below threshold: yes/no' line), '## Delta vs previous'
-             (compare against the newest earlier results file; 'First measured run'
-             if the only earlier file is a seed).
-          5. If coverage is below the threshold and SLACK_WEBHOOK_URL is set, post a
-             two-line summary (coverage, top three missed critical queries) with curl.
-          6. For each MISS whose priority is critical or high (all misses when the
-             source has no priorities), file a GitHub issue (gh issue create) labeled
-             'aeo-gap' — title 'AEO gap: <query>', body with the exact query phrasing,
-             which engines missed, who answered instead, and a suggested content
-             angle grounded in positioning.md. Skip queries that already have an open
-             aeo-gap issue (search titles).
-          7. Commit the results file to main: git config user.name 'gtm-agent';
-             git config user.email 'agent@users.noreply.github.com'; commit with the
-             trailers 'Agent: ci' and 'Triggered-By: aeo-monitoring.yml';
-             git pull --rebase origin main && git push." \
-          --allowedTools "Bash,Read,Write,Edit,Glob,Grep,WebFetch,WebSearch"
+          python3 -c "import yaml,sys; d=yaml.safe_load(open('docs/04-marketing/aeo/queries.yaml')); sys.exit(0 if d.get('queries') and d.get('brand_terms') else 1)" \
+            || { echo "::error::the proposed queries.yaml is not usable"; exit 1; }
+          python3 lib/agent_outbox.py pr --branch "aeo-queries/$(date -u +%F)" \
+            --default-title "aeo: proposed query set" --title-file /dev/null \
+            --add "docs/04-marketing/aeo/queries.yaml" \
+            --instructions agents/aeo-queries/CLAUDE.md --model "$(jq -r '.models.worker // ""' .claude-pins.json)"
+
+      - name: Score the answer engines
+        id: score
+        if: steps.gate.outputs.queries == 'true'
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PERPLEXITY_API_KEY: ${{ secrets.PERPLEXITY_API_KEY }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY || secrets.EXA_AI_API }}
+        run: |
+          pip install --quiet pyyaml "jsonschema[format]"
+          if [ -z "$OPENAI_API_KEY" ] && [ -z "$PERPLEXITY_API_KEY" ] && [ -n "$EXA_API_KEY" ]; then pip install --quiet exa-py==2.14.0; fi
+          set +e
+          python3 lib/aeo_score.py run
+          RC=$?
+          set -e
+          echo "rc=$RC" >> "$GITHUB_OUTPUT"
+          if [ "$RC" = 2 ]; then echo "ran=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          [ "$RC" = 0 ] || [ "$RC" = 3 ] || exit "$RC"
+          FILE="docs/04-marketing/aeo/$(date -u +%F)-aeo-results.json"
+          python3 lib/validate_data.py full
+          {
+            echo "ran=true"
+            echo "file=$FILE"
+            echo "gaps=$(jq '.gaps | length' "$FILE")"
+            echo "below=$(jq -r '.below_threshold' "$FILE")"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Commit the results
+        if: steps.score.outputs.ran == 'true'
+        run: |
+          python3 lib/agent_outbox.py push --commit-message "aeo: results $(date -u +%F)" \
+            --add "docs/04-marketing/aeo/*-aeo-results.json" --add "docs/04-marketing/aeo/*-aeo-results.md"
+
+      - name: Alert when coverage is below the threshold
+        if: steps.score.outputs.below == 'true'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          FILE: ${{ steps.score.outputs.file }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then echo "SLACK_WEBHOOK_URL not set — skipping"; exit 0; fi
+          MSG=$(jq -r '"AEO coverage \(.coverage_pct)% is below the \(.alert_threshold_pct)% threshold (\(.hits)/\(.checks_answered) checks). Top missed: " + ([.gaps[:3][].text] | join("; "))' "$FILE")
+          curl -sS -X POST "$SLACK_WEBHOOK_URL" -H 'Content-type: application/json' -d "$(jq -n --arg text "$MSG" '{text: $text}')"
+
+      - name: Write the gap issues
+        id: agent
+        if: steps.score.outputs.ran == 'true' && steps.score.outputs.gaps != '0'
+        uses: ./.github/actions/sandboxed-agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          prompt-file: agents/aeo-gaps/CLAUDE.md
+          allowed-tools: "Read,Write,Glob,Grep"
+          task: "The results file for this run is ${{ steps.score.outputs.file }}."
+          writable: |
+            .agent-out/issues/
+          role: worker
+          max-turns: "40"
+
+      - name: File the gap issues
+        if: steps.agent.outputs.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh label create "aeo-gap" --description "AEO gap — company not appearing in answer-engine responses" \
+            --color "E4E669" --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          python3 lib/agent_outbox.py issues --dir .agent-out/issues --label aeo-gap --max 10
+
+      # Results are published first; a dead key or a retired endpoint then fails the run.
+      - name: Fail when an engine failed every call
+        if: steps.score.outputs.rc == '3'
+        run: |
+          echo "::error::an answer engine failed every call; see the results file and the scoring step's log"
+          exit 1
 
       - name: Notify on failure
         if: failure()

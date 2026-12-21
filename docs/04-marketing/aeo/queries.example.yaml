@@ -11,12 +11,24 @@
 # competitor_terms: substrings to record under "who answered instead"
 # priority: critical|high misses file an aeo-gap issue; medium misses are only recorded
 #
-# Engines: OpenAI and Perplexity when their keys are set; otherwise the Exa web-search
-# fallback (or WebSearch) — the results file names which engine ran, and a fallback run
-# measures web-grounded visibility, not chatbot answers.
+# competitor_terms may also be a mapping of name -> [substrings] when a competitor goes by several names.
+#
+# engines: which answer engines to ask. Each runs when its key is set: OPENAI_API_KEY,
+# PERPLEXITY_API_KEY. `exa` is a fallback used only when neither can run; it measures whether
+# the brand surfaces in web search results, a proxy for a chatbot answer, and the results say so.
+# Set engines.openai.model to a model your key can call. Every result records the model id the
+# engine reported, so a change on the engine's side shows up in the record.
 
 alert_threshold_pct: 20
 target_coverage_pct: 50
+
+engines:
+  openai:
+    model: "<openai-model-id>"   # required for the OpenAI engine
+    web_search: true
+  perplexity:
+    effort: fast
+  exa: {}
 
 brand_terms:
   - "acme ai"
