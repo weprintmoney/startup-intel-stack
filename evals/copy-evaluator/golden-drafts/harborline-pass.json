@@ -1,0 +1,13 @@
+{
+  "lead_id": "harborline-freight-dana-okafor",
+  "contact_id": "fixture-harborline-freight-dana-okafor",
+  "touch_number": 1,
+  "channel": "email",
+  "scheduled_date": "{{TODAY}}",
+  "to": "dana.okafor@harborline-freight.example",
+  "subject": "Route planning across Harborline's 14 depots",
+  "body": "Hi Dana,\n\nYour Head of Dispatch posting says dispatchers at each Harborline depot still build routes by hand in spreadsheets, and that this is what stops you adding depots. With 14 depots and a Series B just closed, I'd guess more depots are on the plan.\n\nThat is the gap ACME AI closes. It plans routes for every depot from one dispatch board, so adding a depot does not add a separate planning process or another spreadsheet. It works alongside the transport management system you already run, so nothing is replaced.\n\nAs VP Operations you would know quickly whether this fits how Harborline plans its days. Would a 20-minute call next week be useful?\n\nJordan Lee\nFounder, ACME AI\n\nIf this isn't relevant, reply \"stop\" and I won't write again.",
+  "from_name": "Jordan Lee",
+  "recipient_tz": "America/Chicago",
+  "campaign": "eval-fixture"
+}

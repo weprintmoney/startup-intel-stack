@@ -1,0 +1,87 @@
+name: Judge Golden-Set Evals
+
+# Runs the judges (qualifier-critic, copy-evaluator) on the fixtures in evals/ and compares
+# their verdicts with the expected ones. A mismatch means a judge drifted: a prompt edit, a
+# rubric edit, or a model change. Each golden set carries a planted case, a FAIL that looks
+# like a PASS, so a judge that has stopped checking is caught.
+#
+# Runs on pull requests that touch a judge, weekly (to catch model drift), and on dispatch.
+
+on:
+  pull_request:
+    paths:
+      - "agents/qualifier-critic/CLAUDE.md"
+      - "agents/copy-evaluator/CLAUDE.md"
+      - "docs/03-commercial-revenue/rubrics/**"
+      - "schemas/critic-verdict.schema.json"
+      - "schemas/copy-verdict.schema.json"
+      - "evals/**"
+      - ".claude-pins.json"
+      - ".github/workflows/judge-evals.yml"
+      - ".github/actions/sandboxed-agent/**"
+  schedule:
+    - cron: "0 11 * * 1" # Mondays 11:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: judge-evals-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet "jsonschema[format]"
+      - name: Lint the fixtures
+        run: python evals/run_eval.py lint
+
+  eval:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        judge: [qualifier-critic, copy-evaluator]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet "jsonschema[format]"
+
+      - name: Build the eval sandbox
+        run: python evals/run_eval.py setup --judge ${{ matrix.judge }} --sandbox "$RUNNER_TEMP/eval"
+
+      # The same action, tools and model role as production, so a change to any of them is tested here.
+      - name: Run ${{ matrix.judge }} on the golden set
+        id: judge
+        uses: ./.github/actions/sandboxed-agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          prompt-file: agents/${{ matrix.judge }}/CLAUDE.md
+          role: judge
+          source-dir: ${{ runner.temp }}/eval
+          allowed-tools: "Read,Write,Glob,Grep"
+          writable: |
+            leads/critic/
+            sends/verdicts/
+          max-turns: "50"
+          fail-on-error: "false"
+
+      - name: Say so when nothing was tested
+        if: steps.judge.outputs.outcome == 'skipped'
+        run: echo "::warning::ANTHROPIC_API_KEY is not set, so the ${{ matrix.judge }} eval did NOT run. This green check proves nothing about the judge."
+
+      - name: Compare the verdicts with the golden set
+        if: steps.judge.outputs.outcome != 'skipped'
+        run: python evals/run_eval.py compare --judge ${{ matrix.judge }} --sandbox "$RUNNER_TEMP/eval"

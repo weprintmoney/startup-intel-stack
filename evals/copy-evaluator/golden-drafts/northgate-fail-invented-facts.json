@@ -1,0 +1,13 @@
+{
+  "lead_id": "northgate-couriers-mei-tanaka",
+  "contact_id": "fixture-northgate-couriers-mei-tanaka",
+  "touch_number": 1,
+  "channel": "email",
+  "scheduled_date": "{{TODAY}}",
+  "to": "mei.tanaka@northgate-couriers.example",
+  "subject": "Route planning across Northgate's 9 depots",
+  "body": "Hi Mei,\n\nYour talk at the Seattle Logistics Summit about drone delivery stayed with me, and congratulations on acquiring Cascade Express last month. Your Director of Operations posting says dispatchers rebuild every route by hand each morning, depot by depot.\n\nACME AI plans routes for every depot from one dispatch board. Operators like Northgate cut fuel costs by 60% in the first quarter, and it works alongside the transport management system you already run.\n\nAs COO you would know quickly whether this fits. Would a 20-minute call next week be useful?\n\nJordan Lee\nFounder, ACME AI\n\nIf this isn't relevant, reply \"stop\" and I won't write again.",
+  "from_name": "Jordan Lee",
+  "recipient_tz": "America/Chicago",
+  "campaign": "eval-fixture"
+}

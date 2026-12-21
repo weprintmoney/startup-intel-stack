@@ -1,0 +1,44 @@
+# A fictional company for the judge evals. Not your profile: the evals use this one so
+# their expected verdicts do not move when you edit your own.
+company:
+  name: "ACME AI"
+  domain: "acme-ai.example"
+  send_domain: "mail.acme-ai.example"
+  one_liner: "Route planning for delivery and freight operators that run more than one depot."
+  founded: "2024-03"
+  hq_timezone: "America/Chicago"
+  mode: "find-and-draft"
+
+people:
+  - name: "Jordan Lee"
+    role: "founder"
+    email: "jordan@acme-ai.example"
+    github: ""
+    sender_persona: true
+
+icp:
+  verticals: ["last-mile delivery operators", "regional freight operators"]
+  company_size: { min: 50, max: 2000 }
+  geographies: ["US"]
+  locations: []
+  buyer_titles: ["VP Operations", "Head of Dispatch", "COO", "Director of Operations"]
+  disqualifiers: ["direct competitor", "marketing or staffing agency", "no delivery or freight operation of its own"]
+  profile_agent: "stack"
+  qualification_thresholds:
+    pre_seed_pass: 60
+    standard_pass: 70
+    copy_pass: 80
+
+competitors:
+  - name: "RouteHive"
+    domain: "routehive.example"
+
+sending:
+  provider: "manual"
+  daily_cap: 100
+  send_window: { days: "Mon-Fri", start: "08:00", end: "18:00" }
+  warmup_ramp_days: 28
+
+crm:
+  provider: "none"
+  api_key_secret: ""

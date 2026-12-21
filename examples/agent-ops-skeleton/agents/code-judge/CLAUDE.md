@@ -41,7 +41,7 @@ Write both to `/tmp/review-output/` (create the directory):
   "criteria": [ {"id": "C01", "result": "pass|fail|n/a", "note": "..."}, ... all 20 ... ],
   "blocking_findings": ["B3: <one-line specifics>", ...],
   "rubric_version": "<from run-meta.json>",
-  "model": "claude-opus-4-7",
+  "model": "claude-opus-5-5",
   "run_url": "<from run-meta.json>",
   "created_at": "<current UTC, ISO 8601, from `date -u +%Y-%m-%dT%H:%M:%SZ`>"
 }

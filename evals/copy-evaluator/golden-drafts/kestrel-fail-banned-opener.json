@@ -1,0 +1,13 @@
+{
+  "lead_id": "kestrel-parcel-luis-mendez",
+  "contact_id": "fixture-kestrel-parcel-luis-mendez",
+  "touch_number": 1,
+  "channel": "email",
+  "scheduled_date": "{{TODAY}}",
+  "to": "luis.mendez@kestrel-parcel.example",
+  "subject": "Quick question about Kestrel Parcel",
+  "body": "Hi Luis,\n\nI hope this email finds you well. In today's fast-moving logistics landscape, companies like Kestrel Parcel need innovative, next-generation tools to stay ahead.\n\nACME AI is a world-class platform that will transform your dispatch operation.\n\nI'd love to connect at your convenience. Looking forward to hearing from you!\n\nJordan Lee\nFounder, ACME AI\n\nIf this isn't relevant, reply \"stop\" and I won't write again.",
+  "from_name": "Jordan Lee",
+  "recipient_tz": "America/Chicago",
+  "campaign": "eval-fixture"
+}

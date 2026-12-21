@@ -223,7 +223,7 @@ jobs:
           Inputs at: $CASE
           Write output to: $CASE/diagnosis.md" \
               --allowedTools "Read,Grep,Write" \
-              --model claude-sonnet-4-6 \
+              --model claude-sonnet-5-5 \
               --max-turns 12 \
               || echo "::warning::dependabot-diagnoser errored for $REPO#$NUM — labeled without a diagnosis"
             RAN=$((RAN + 1))

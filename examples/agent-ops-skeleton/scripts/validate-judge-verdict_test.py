@@ -47,7 +47,7 @@ def good_verdict(n_fail: int = 2, n_na: int = 1, **over):
         "criteria": crit,
         "blocking_findings": [],
         "rubric_version": "9f2c1ab",
-        "model": "claude-opus-4-7",
+        "model": "claude-opus-5-5",
         "run_url": "https://github.com/example-org/agent-ops/actions/runs/2",
         "created_at": "2026-09-12T02:00:00Z",
     }

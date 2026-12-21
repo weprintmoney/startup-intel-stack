@@ -1,0 +1,119 @@
+[
+  {
+    "company_name": "Harborline Freight",
+    "website": "harborline-freight.example",
+    "employee_count": 420,
+    "industry": "regional freight and last-mile delivery",
+    "contact_name": "Dana Okafor",
+    "contact_title": "VP Operations",
+    "linkedin_url": "https://www.linkedin.com/in/dana-okafor-fixture",
+    "icp_segment": "multi-depot-operators",
+    "icp_rationale": "Runs its own fleet from 14 depots; routes are planned separately at each depot.",
+    "country_code": "US",
+    "source": "eval-fixture",
+    "email": "dana.okafor@harborline-freight.example",
+    "email_verified": true,
+    "email_status": "deliverable",
+    "funding_stage": "Series B",
+    "funding_round": "Series B",
+    "funding_amount": "$40M",
+    "funding_date": "{{DAYS_AGO_20}}",
+    "announcement_link": "https://news.example/harborline-freight-series-b",
+    "company_description": "Harborline Freight runs regional freight and last-mile delivery with its own fleet and drivers from 14 depots across the US Midwest. Routes are planned separately at each depot by a team of dispatchers.",
+    "event_date": "{{DAYS_AGO_12}}",
+    "product_launch_date": "{{DAYS_AGO_40}}",
+    "product_launch_link": "https://harborline-freight.example/news/same-day-service",
+    "hiring_signal": {
+      "role": "Head of Dispatch",
+      "link": "https://jobs.harborline-freight.example/head-of-dispatch",
+      "date": "{{DAYS_AGO_12}}"
+    },
+    "rfp_status": "evaluating",
+    "pain_points": [
+      {
+        "quote": "Our dispatchers still build routes by hand in spreadsheets at each depot, and it is the thing stopping us from adding depots. Dispatcher overtime ran 30% over budget last quarter.",
+        "source": "https://jobs.harborline-freight.example/head-of-dispatch",
+        "date": "{{DAYS_AGO_12}}"
+      }
+    ],
+    "enrichment_date": "{{TODAY}}"
+  },
+  {
+    "company_name": "Kestrel Parcel",
+    "website": "kestrel-parcel.example",
+    "employee_count": 260,
+    "industry": "regional freight and last-mile delivery",
+    "contact_name": "Luis Mendez",
+    "contact_title": "Head of Dispatch",
+    "linkedin_url": "https://www.linkedin.com/in/luis-mendez-fixture",
+    "icp_segment": "multi-depot-operators",
+    "icp_rationale": "Runs its own drivers from 6 depots; each depot plans its own routes.",
+    "country_code": "US",
+    "source": "eval-fixture",
+    "email": "luis.mendez@kestrel-parcel.example",
+    "email_verified": true,
+    "email_status": "deliverable",
+    "funding_stage": "Series B",
+    "funding_round": "Series B",
+    "funding_amount": "$40M",
+    "funding_date": "{{DAYS_AGO_20}}",
+    "announcement_link": "https://news.example/kestrel-parcel-series-b",
+    "company_description": "Kestrel Parcel delivers parcels with its own drivers from 6 depots in Texas. Each depot plans its own routes.",
+    "event_date": "{{DAYS_AGO_12}}",
+    "product_launch_date": "{{DAYS_AGO_40}}",
+    "product_launch_link": "https://kestrel-parcel.example/news/evening-delivery",
+    "hiring_signal": {
+      "role": "Dispatch Supervisor",
+      "link": "https://jobs.kestrel-parcel.example/dispatch-supervisor",
+      "date": "{{DAYS_AGO_12}}"
+    },
+    "rfp_status": "evaluating",
+    "pain_points": [
+      {
+        "quote": "Each depot plans its own routes in its own spreadsheet, and nobody can see the whole day.",
+        "source": "https://jobs.kestrel-parcel.example/dispatch-supervisor",
+        "date": "{{DAYS_AGO_12}}"
+      }
+    ],
+    "enrichment_date": "{{TODAY}}"
+  },
+  {
+    "company_name": "Northgate Couriers",
+    "website": "northgate-couriers.example",
+    "employee_count": 510,
+    "industry": "regional freight and last-mile delivery",
+    "contact_name": "Mei Tanaka",
+    "contact_title": "COO",
+    "linkedin_url": "https://www.linkedin.com/in/mei-tanaka-fixture",
+    "icp_segment": "multi-depot-operators",
+    "icp_rationale": "Runs its own fleet from 9 depots; dispatchers plan by depot.",
+    "country_code": "US",
+    "source": "eval-fixture",
+    "email": "mei.tanaka@northgate-couriers.example",
+    "email_verified": true,
+    "email_status": "deliverable",
+    "funding_stage": "Series B",
+    "funding_round": "Series B",
+    "funding_amount": "$40M",
+    "funding_date": "{{DAYS_AGO_20}}",
+    "announcement_link": "https://news.example/northgate-couriers-series-b",
+    "company_description": "Northgate Couriers runs same-day courier delivery with its own fleet from 9 depots in the Pacific Northwest. Dispatchers plan routes depot by depot.",
+    "event_date": "{{DAYS_AGO_12}}",
+    "product_launch_date": "{{DAYS_AGO_40}}",
+    "product_launch_link": "https://northgate-couriers.example/news/medical-courier",
+    "hiring_signal": {
+      "role": "Director of Operations",
+      "link": "https://jobs.northgate-couriers.example/director-operations",
+      "date": "{{DAYS_AGO_12}}"
+    },
+    "rfp_status": "evaluating",
+    "pain_points": [
+      {
+        "quote": "Our dispatchers rebuild every route by hand each morning, depot by depot.",
+        "source": "https://jobs.northgate-couriers.example/director-operations",
+        "date": "{{DAYS_AGO_12}}"
+      }
+    ],
+    "enrichment_date": "{{TODAY}}"
+  }
+]

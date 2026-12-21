@@ -27,7 +27,7 @@
 #   Task: <one line naming the job>
 #   Inputs at: <paths>
 #   Write output to: <paths>" \
-#     --allowedTools "Bash,Read,Write,Glob,Grep" --model claude-sonnet-4-6 --max-turns 60
+#     --allowedTools "Bash,Read,Write,Glob,Grep" --model claude-sonnet-5-5 --max-turns 60
 #
 # The prompt shape (persona, blank line, Task / Inputs at / Write output to)
 # is the one the pipeline's working nodes already used (dream.yml miner
