@@ -74,6 +74,8 @@ Publishing to the company site is a separate, human-gated step after the PR merg
 
 ## Step 6 — PR workflow
 
+In CI (`blog-auto-draft.yml`) you have no shell: follow the output section of `agents/blog-draft/CLAUDE.md` instead, and the workflow opens the PR. The commands below are for an interactive session.
+
 ```bash
 git config user.name "gtm-agent"
 git config user.email "agent@users.noreply.github.com"

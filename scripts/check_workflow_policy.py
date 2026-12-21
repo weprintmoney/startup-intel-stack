@@ -44,29 +44,16 @@ WEB_TOOLS = {"WebSearch", "WebFetch"}
 _SCRIPT = re.compile(r"^python3 (lib|scripts)/[A-Za-z0-9_]+\.py$")
 DIRECT_CALL = "calls `claude` directly; use the sandboxed-agent action"
 PENDING: set[str] = {
-    "aeo-gap-remediation.yml",
     "aeo-monitoring.yml",
-    "analyst-signals.yml",
     "apify-ingest.yml",
-    "blog-auto-draft.yml",
-    "competitor-refresh.yml",
-    "conference-tracker.yml",
-    "cve-monitor.yml",
     "dedup-review.yml",
     "enrichment.yml",
     "event-ingest.yml",
     "feedback-loop.yml",
-    "health-map.yml",
     "org-context-profile.yml",
-    "pr-comment-resolver.yml",
-    "product-market-updates.yml",
-    "regulatory-monitor.yml",
     "sequence-enrollment.yml",
     "stack-profile.yml",
-    "weekly-competitive-signals.yml",
     "weekly-crawl.yml",
-    "weekly-digest.yml",
-    "weekly-engineering-signals.yml",
 }
 
 # `claude` as a command word, whatever flags follow. `claude --version` is not an agent run.

@@ -26,8 +26,28 @@ Confidentiality: rule 6 in the repo's agent instructions (`CLAUDE.md`) bans name
 
 All agents above run in this template. See [Modes in the main README](../README.md#modes-how-much-is-switched-on) for what runs in each mode.
 
+## Intelligence and content agents
+
+These run in every mode. Each writes a file; its workflow opens the pull request or commits.
+
+| Agent | Workflow | Writes |
+|-------|----------|--------|
+| competitive-signals | `weekly-competitive-signals.yml` | weekly competitor moves, committed to `docs/01-market-intelligence/signals/` |
+| engineering-signals | `weekly-engineering-signals.yml` | competitor and research engineering moves (PR) |
+| analyst-signals | `analyst-signals.yml` | market-narrative sweep (PR) |
+| regulatory-monitor | `regulatory-monitor.yml` | regulator and framework changes for the ICP's verticals (PR) |
+| cve-monitor | `cve-monitor.yml` | new vulnerabilities buyers will ask about (PR) |
+| product-market-updates | `product-market-updates.yml` | own releases plus ecosystem news, with content angles (PR) |
+| competitor-refresh | `competitor-refresh.yml` | verified edits to `competitive-landscape.md` (PR) |
+| conference-tracker | `conference-tracker.yml` | `conference-tracker.md` with CFP deadlines (PR) |
+| weekly-digest | `weekly-digest.yml` | the week's signals as at most three decisions (PR, chat summary) |
+| blog-draft | `blog-auto-draft.yml` | one draft per run, following the content runbook (PR) |
+| aeo-gap-remediation | `aeo-gap-remediation.yml` | one FAQ draft per `aeo-gap` issue (PR) |
+| health-map | `health-map.yml` | `docs/04-marketing/health-map.md`, committed |
+| pr-comment-resolver | `pr-comment-resolver.yml` | the change a reviewer asked for on an agent's PR, plus a reply |
+
 ## How agents run in CI
 
-Every agent step goes through one action, [`.github/actions/sandboxed-agent`](../.github/actions/sandboxed-agent/README.md). The agent works as a separate Unix user on a read-only copy of the repo, can write only the paths its step names, has only the tools its step lists, and holds the model key and at most a search key. Provider keys, the CRM key and the GitHub token stay with ordinary workflow steps, which fetch inputs into `.agent-in/` before the agent runs and commit, open PRs and call the CRM after it.
+Every agent step goes through one action, [`.github/actions/sandboxed-agent`](../.github/actions/sandboxed-agent/README.md). The agent works as a separate Unix user on a read-only copy of the repo, can write only the paths its step names, has only the tools its step lists, and holds the model key and at most a search key. Provider keys, the CRM key and the GitHub token stay with ordinary workflow steps, which fetch inputs into `.agent-in/` before the agent runs and commit, open PRs and call the CRM after it. `lib/agent_outbox.py` is the step that turns what an agent left in `.agent-out/` into a pull request, issues or a comment.
 
 `scripts/check_workflow_policy.py` runs in lint and fails any workflow that runs an agent another way. `sandbox-canary.yml` runs an agent that tries to break out and fails if anything gets through.

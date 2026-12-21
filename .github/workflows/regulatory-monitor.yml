@@ -41,36 +41,31 @@ jobs:
           # signals run in every mode; no skip
 
       - name: Run regulatory monitor agent
+        id: agent
+        uses: ./.github/actions/sandboxed-agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          prompt-file: agents/regulatory-monitor/CLAUDE.md
+          allowed-tools: "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch"
+          readable: |
+            company-profile.yaml
+          writable: |
+            docs/01-market-intelligence/signals/
+            .agent-out/
+          role: worker
+          max-turns: "60"
+
+      - name: Open the pull request
+        id: pr
+        if: steps.agent.outputs.outcome == 'success'
+        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "ANTHROPIC_API_KEY not set — skipping"; exit 0; fi
-          npm install -g @anthropic-ai/claude-code
-          claude -p "Run this week's regulatory & compliance monitor.
-          1. Read company-profile.yaml — icp.verticals and icp.geographies define
-             your beat. Map each vertical to its regulators and frameworks (e.g.
-             healthcare -> HHS/HIPAA; fintech -> SEC/FINRA; federal -> FedRAMP/FISMA;
-             EU geography -> GDPR/EU AI Act). If verticals is empty, note that in the
-             run log and exit cleanly — this workflow needs a configured ICP.
-          2. Search regulator newsrooms, enforcement-action pages, and framework
-             change logs for items from the last 7 days that would change what our
-             buyers must do, or that a prospect would raise on a sales call.
-          3. Flag CRITICAL anything that directly affects our category's
-             compliance story (a competitor gaining a major authorization, a new rule
-             covering our product category, a headline enforcement action in a target
-             vertical).
-          4. No file = no signal: if nothing material, exit cleanly without writing.
-          5. Otherwise write
-             docs/01-market-intelligence/signals/$(date +%F)-regulatory-signals.md
-             with standard frontmatter and inline citations next to each claim;
-             git config user.name 'gtm-agent'; git config user.email
-             'agent@users.noreply.github.com'; branch regulatory-signals/$(date +%F);
-             commit with the trailers 'Agent: ci' and
-             'Triggered-By: regulatory-monitor.yml'; push; open a PR titled
-             'regulatory signals: $(date +%F)' — include 'CRITICAL' in the title if
-             any item was flagged CRITICAL." \
-          --allowedTools "Bash,Read,Write,Edit,Glob,Grep,WebFetch,WebSearch"
+          python3 lib/agent_outbox.py pr --branch "regulatory-signals/$(date -u +%F)" \
+            --default-title "regulatory signals: $(date -u +%F)" \
+            --add "docs/01-market-intelligence/signals/*-regulatory-signals.md" \
+            --instructions agents/regulatory-monitor/CLAUDE.md --model "$(jq -r '.models.worker // ""' .claude-pins.json)"
 
       - name: Notify on failure
         if: failure()
