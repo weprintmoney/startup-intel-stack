@@ -2,3 +2,6 @@
 *.secret
 __pycache__/
 .DS_Store
+# Files a workflow step hands to an agent, and files the agent hands back for a later step to send.
+.agent-in/
+.agent-out/

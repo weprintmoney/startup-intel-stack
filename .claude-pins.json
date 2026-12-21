@@ -1,0 +1,9 @@
+{
+  "cli": "2.1.323",
+  "models": {
+    "bulk": "claude-haiku-5-5",
+    "worker": "claude-sonnet-5-5",
+    "judge": "claude-sonnet-5-5",
+    "lead": "claude-opus-5-5"
+  }
+}

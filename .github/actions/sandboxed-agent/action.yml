@@ -1,0 +1,236 @@
+name: Sandboxed agent
+description: >-
+  Run a Claude Code agent as a separate Unix user on a read-only copy of the
+  checkout. The agent can write only the paths listed in `writable`; those are
+  copied back afterwards. It never sees .git, the job's tokens or any secret
+  the caller does not pass explicitly. See .github/actions/sandboxed-agent/README.md.
+
+inputs:
+  prompt-file:
+    description: Prompt file in the checkout (usually agents/<name>/CLAUDE.md).
+    required: true
+  task:
+    description: Extra text appended to the prompt after a blank line.
+    default: ""
+  allowed-tools:
+    description: Claude Code --allowedTools value. Bash only as named patterns, never bare `Bash`.
+    required: true
+  writable:
+    description: Paths the agent may write, one per line, relative to the repo root. End a directory with `/`.
+    default: ""
+  readable:
+    description: >-
+      Paths the agent may read, one per line, relative to the source dir. Empty means the whole
+      source. Set it for any agent with web tools, so a page cannot talk it into sending out
+      files it never needed. `writable` paths are always included.
+    default: ""
+  source-dir:
+    description: Directory the agent works on a copy of. Empty means the checkout. Prompt paths are read from the checkout either way.
+    default: ""
+  pass-env:
+    description: Names of env vars (set on the calling step) to hand to the agent, space-separated.
+    default: ""
+  pip-packages:
+    description: Packages installed into the agent's Python venv, space-separated.
+    default: ""
+  max-turns:
+    description: Turn cap.
+    default: "60"
+  model:
+    description: Model id. Empty uses `role`, then the CLI default.
+    default: ""
+  role:
+    description: Key under `models` in .claude-pins.json to read the model from.
+    default: ""
+  fail-on-error:
+    description: "`true` fails the step when the agent fails; `false` only sets the `outcome` output."
+    default: "true"
+
+outputs:
+  outcome:
+    description: "`success`, `failure`, or `skipped` when ANTHROPIC_API_KEY is not set."
+    value: ${{ steps.run.outputs.outcome || 'skipped' }}
+  stream-file:
+    description: Path of the agent's stream-json transcript.
+    value: ${{ steps.run.outputs.stream-file }}
+
+runs:
+  using: composite
+  steps:
+    # A fresh instance has no key yet: every agent workflow skips cleanly instead of failing.
+    - name: Check for the model key
+      id: key
+      shell: bash
+      run: |
+        if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+          echo "::notice::ANTHROPIC_API_KEY not set — agent step skipped."
+          echo "present=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "present=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Install Claude Code
+      if: steps.key.outputs.present == 'true'
+      shell: bash
+      run: |
+        command -v claude >/dev/null 2>&1 || npm install -g --silent "@anthropic-ai/claude-code@$(jq -r '.cli // "latest"' .claude-pins.json 2>/dev/null || echo latest)"
+        claude --version
+
+    - name: Build the sandbox
+      if: steps.key.outputs.present == 'true'
+      shell: bash
+      env:
+        WRITABLE: ${{ inputs.writable }}
+        READABLE: ${{ inputs.readable }}
+        PIP_PACKAGES: ${{ inputs.pip-packages }}
+        SOURCE_DIR: ${{ inputs.source-dir }}
+      run: |
+        set -euo pipefail
+        SRC="${SOURCE_DIR:-$GITHUB_WORKSPACE}"
+        id agent >/dev/null 2>&1 || sudo useradd --system --no-create-home --shell /usr/sbin/nologin agent
+        # The real checkout (with .git and any persisted token) and the runner's
+        # temp files are closed to other users.
+        chmod o-rwx "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
+        if sudo -u agent test -r "$GITHUB_WORKSPACE/.git/config"; then
+          echo "::error::sandbox check failed: the agent user can read the checkout"; exit 1
+        fi
+        sudo rm -rf /tmp/agent-work /tmp/agent-home
+        sudo install -d -o agent -g agent -m 0700 /tmp/agent-home
+        sudo install -d -o root -g root -m 0755 /tmp/agent-work /tmp/agent-work/repo
+        sudo install -d -o agent -g agent -m 0700 /tmp/agent-work/scratch
+        # A root-owned copy: readable by the agent, writable nowhere by default.
+        EXCL=(--exclude='.git' --exclude='node_modules' --exclude='__pycache__')
+        if [ -z "${READABLE//[[:space:]]/}" ]; then
+          sudo rsync -a "${EXCL[@]}" "$SRC"/ /tmp/agent-work/repo/
+        else
+          # Only the listed paths (and the writable ones) exist in the copy.
+          while IFS= read -r p; do
+            p="${p#"${p%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"
+            [ -n "$p" ] || continue
+            case "$p" in /*|*..*) echo "::error::readable path must be relative with no '..': $p"; exit 1;; esac
+            [ -e "$SRC/${p%/}" ] || continue
+            (cd "$SRC" && sudo rsync -aR "${EXCL[@]}" "./${p%/}" /tmp/agent-work/repo/)
+          done <<< "$READABLE"$'\n'"$WRITABLE"
+        fi
+        sudo chown -R root:root /tmp/agent-work/repo
+        sudo chmod -R a+rX,go-w /tmp/agent-work/repo
+        while IFS= read -r p; do
+          p="${p#"${p%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"
+          [ -n "$p" ] || continue
+          case "$p" in /*|*..*) echo "::error::writable path must be relative with no '..': $p"; exit 1;; esac
+          t="/tmp/agent-work/repo/$p"
+          if [ "${p%/}" != "$p" ] || [ -d "$t" ]; then
+            sudo mkdir -p "$t"; sudo chown -R agent:agent "$t"
+          else
+            sudo mkdir -p "$(dirname "$t")"; sudo touch "$t"; sudo chown agent:agent "$t"
+          fi
+        done <<< "$WRITABLE"
+        if [ ! -x /opt/agent-tools/venv/bin/python ]; then
+          sudo python3 -m venv /opt/agent-tools/venv
+        fi
+        if [ -n "$PIP_PACKAGES" ]; then
+          # shellcheck disable=SC2086
+          sudo /opt/agent-tools/venv/bin/pip install -q $PIP_PACKAGES
+        fi
+        if sudo -u agent bash -c 'echo x >> /tmp/agent-work/repo/.sandbox-probe' 2>/dev/null; then
+          echo "::error::sandbox check failed: the agent user can write the repo copy root"; exit 1
+        fi
+
+    - name: Run the agent
+      id: run
+      if: steps.key.outputs.present == 'true'
+      shell: bash
+      env:
+        PROMPT_FILE: ${{ inputs.prompt-file }}
+        TASK: ${{ inputs.task }}
+        ALLOWED_TOOLS: ${{ inputs.allowed-tools }}
+        PASS_ENV: ${{ inputs.pass-env }}
+        MAX_TURNS: ${{ inputs.max-turns }}
+        MODEL: ${{ inputs.model }}
+        ROLE: ${{ inputs.role }}
+        FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+      run: |
+        set -uo pipefail
+        if printf '%s' "$ALLOWED_TOOLS" | tr ',' '\n' | grep -qx ' *Bash *'; then
+          echo "::error::bare Bash is not allowed in a sandboxed agent; name the commands, e.g. Bash(jq:*)"; exit 1
+        fi
+        STREAM="$RUNNER_TEMP/agent-stream-$(date +%s%N).jsonl"
+        echo "stream-file=$STREAM" >> "$GITHUB_OUTPUT"
+        PROMPT="$(cat "$PROMPT_FILE")"
+        [ -z "$TASK" ] || PROMPT="$PROMPT"$'\n\n'"$TASK"
+        PROMPT="$PROMPT"$'\n\n'"Today's date (UTC): $(date -u +%F). Your working directory is a copy of the repository; you can write only where this task says to."
+        if [ -z "$MODEL" ] && [ -n "$ROLE" ]; then
+          MODEL="$(jq -r --arg r "$ROLE" '.models[$r] // empty' .claude-pins.json 2>/dev/null || true)"
+        fi
+        # sudo resets PATH; hand the agent the CLI, node and its venv by location.
+        AGENT_PATH="/opt/agent-tools/venv/bin:$(dirname "$(command -v node)"):$(dirname "$(command -v claude)"):/usr/bin:/bin"
+        ENVV=("HOME=/tmp/agent-home" "PATH=$AGENT_PATH" "ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}")
+        for n in $PASS_ENV; do ENVV+=("$n=${!n-}"); done
+        # --tools removes every tool not named (Task, Edit, ...), so nothing rests on a permission prompt.
+        TOOL_NAMES="$(printf '%s' "$ALLOWED_TOOLS" | tr ',' '\n' | sed -E 's/^ *//; s/\(.*$//; s/ *$//' | grep -v '^$' | sort -u | paste -sd, -)"
+        FLAGS=(--tools "$TOOL_NAMES" --allowedTools "$ALLOWED_TOOLS" --max-turns "$MAX_TURNS" --output-format stream-json --verbose)
+        [ -z "$MODEL" ] || FLAGS+=(--model "$MODEL")
+        # shellcheck disable=SC2024
+        sudo -u agent env -i "${ENVV[@]}" bash -c 'cd /tmp/agent-work/repo && exec claude -p "$@"' _ "$PROMPT" "${FLAGS[@]}" \
+          > "$STREAM" 2> "$RUNNER_TEMP/agent-stderr.txt"
+        RC=$?
+        echo "::group::agent result"
+        jq -r 'select(.type=="result") | "subtype=\(.subtype) turns=\(.num_turns) cost_usd=\(.total_cost_usd)\n\(.result // "")"' "$STREAM" || true
+        echo "::endgroup::"
+        OK=$(jq -s 'map(select(.type=="result" and .subtype=="success" and (.is_error|not))) | length' "$STREAM" 2>/dev/null || echo 0)
+        if [ "$RC" = 0 ] && [ "$OK" != "0" ]; then
+          echo "outcome=success" >> "$GITHUB_OUTPUT"
+        else
+          echo "outcome=failure" >> "$GITHUB_OUTPUT"
+          echo "::group::agent failure detail (exit $RC)"; tail -c 2000 "$RUNNER_TEMP/agent-stderr.txt" || true
+          tail -n 3 "$STREAM" | cut -c1-1500 || true; echo "::endgroup::"
+          if [ "$FAIL_ON_ERROR" = "true" ]; then echo "::error::the agent failed (exit $RC)"; exit 1; fi
+          echo "::warning::the agent failed (exit $RC); continuing because fail-on-error is false"
+        fi
+
+    - name: Copy the writable paths back
+      if: always() && steps.run.outputs.stream-file != ''
+      shell: bash
+      env:
+        WRITABLE: ${{ inputs.writable }}
+        SOURCE_DIR: ${{ inputs.source-dir }}
+        PASS_ENV: ${{ inputs.pass-env }}
+      run: |
+        set -euo pipefail
+        ME="$(id -un)"
+        SRC="${SOURCE_DIR:-$GITHUB_WORKSPACE}"
+        while IFS= read -r p; do
+          p="${p#"${p%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"
+          [ -n "$p" ] || continue
+          src="/tmp/agent-work/repo/${p%/}"; dst="$SRC/${p%/}"
+          # Regular files and directories only: no symlinks, devices or specials.
+          if sudo test -d "$src" && ! sudo test -L "$src"; then
+            mkdir -p "$dst"
+            # No --delete: an agent can add and rewrite files here, not remove history.
+            sudo rsync -rt --no-links --no-specials --no-devices \
+              --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r "$src"/ "$dst"/
+          elif sudo test -s "$src" && ! sudo test -L "$src"; then  # -s: skip the empty placeholder
+            mkdir -p "$(dirname "$dst")"
+            sudo rsync -t --no-links --chmod=Fu=rw,Fgo=r "$src" "$dst"
+          fi
+          sudo chown -R "$ME" "$dst" 2>/dev/null || true
+        done <<< "$WRITABLE"
+        # The agent held these values. None may come back in a file it wrote:
+        # an offending file is put back to its committed state, or removed if new.
+        leaked=0
+        for n in ANTHROPIC_API_KEY $PASS_ENV; do
+          v="${!n-}"
+          [ "${#v}" -ge 12 ] || continue
+          while IFS= read -r p; do
+            p="${p#"${p%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"
+            [ -n "$p" ] && [ -e "$SRC/${p%/}" ] || continue
+            while IFS= read -r f; do
+              [ -n "$f" ] || continue
+              echo "::error::the agent wrote the value of $n into a file under ${p}; that file is discarded"
+              git -C "$SRC" checkout -q -- "${f#"$SRC"/}" 2>/dev/null || rm -f "$f"
+              leaked=1
+            done < <(grep -rlF -e "$v" "$SRC/${p%/}" || true)
+          done <<< "$WRITABLE"
+        done
+        sudo rm -rf /tmp/agent-work /tmp/agent-home
+        [ "$leaked" = 0 ]
