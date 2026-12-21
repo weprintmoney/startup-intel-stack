@@ -20,6 +20,7 @@ jobs:
   event-ingest:
     name: Parse and classify event attendees
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: write
       actions: write # trigger downstream enrichment workflow
@@ -47,20 +48,47 @@ jobs:
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Claude Code
+      # Parsing a spreadsheet is mechanical, so code does it; the agent reads rows.
+      - name: Parse the event file (code)
         if: steps.gate.outputs.run == 'true'
-        run: npm install -g @anthropic-ai/claude-code@latest
-
-      - name: Run event-ingest agent
-        if: steps.gate.outputs.run == 'true'
+        id: rows
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           EVENT_FILE: ${{ inputs.event_file }}
           EVENT_SLUG: ${{ inputs.event_slug }}
         run: |
-          claude -p "$(cat agents/event-ingest/CLAUDE.md)" \
-            --allowedTools "Bash,Read,Write,WebSearch" \
-            --max-turns 40
+          case "$EVENT_SLUG" in *[!a-z0-9-]*|"") echo "::error::event_slug must be lowercase letters, digits and dashes"; exit 1;; esac
+          pip install -q openpyxl pyyaml requests
+          python3 lib/event_rows.py "$EVENT_FILE"
+          python3 lib/agent_inputs.py competitors
+          echo "file=leads/raw/$(date -u +%F)-$EVENT_SLUG.json" >> "$GITHUB_OUTPUT"
+
+      # Attendee text is untrusted and the agent may search the web, so it sees
+      # the parsed rows, the competitor list, the ICP and the schema, and can
+      # write one file. It never sees the suppression list or other leads.
+      - name: Run event-ingest agent
+        if: steps.gate.outputs.run == 'true'
+        uses: ./.github/actions/sandboxed-agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          prompt-file: agents/event-ingest/CLAUDE.md
+          task: |
+            Event slug: ${{ inputs.event_slug }}
+            Source file: ${{ inputs.event_file }}
+            Write your output to ${{ steps.rows.outputs.file }} and nowhere else.
+          allowed-tools: "Read,Write,Glob,Grep,WebSearch"
+          readable: |
+            .agent-in/event-rows.json
+            .agent-in/competitors.json
+            company-profile.yaml
+            docs/01-market-intelligence/icp.md
+            docs/01-market-intelligence/ideal-customer-profile.md
+            docs/01-market-intelligence/positioning.md
+            schemas/lead-raw.schema.json
+          writable: |
+            ${{ steps.rows.outputs.file }}
+          role: worker
+          max-turns: "60"
 
       - name: Commit results
         if: steps.gate.outputs.run == 'true'
@@ -78,7 +106,13 @@ jobs:
           Agent: event-ingest
           Agent-Model: claude-code
           Triggered-By: event-ingest.yml"
-            git pull --rebase origin main && git push
+            # Pushes to the ref the run started from, so a test run on a branch never lands on main.
+            ok=0
+            for i in 1 2 3 4 5; do
+              if git pull --rebase -q origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"; then ok=1; break; fi
+              sleep $((i * 5))
+            done
+            [ "$ok" = 1 ]
             echo "committed=true" >> "$GITHUB_OUTPUT"
           fi
 

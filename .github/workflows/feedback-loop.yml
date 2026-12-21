@@ -23,14 +23,13 @@ permissions:
 jobs:
   feedback-loop:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: write
-      pull-requests: write # agent opens the rubric/template proposal PR
+      pull-requests: write # the workflow opens the rubric/template proposal PR from the agent's edits
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # agent diffs bot vs human commits on approval PRs
 
       - name: Preflight (mode gate + secrets)
         id: gate
@@ -52,28 +51,57 @@ jobs:
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Claude Code
-        if: steps.gate.outputs.run == 'true'
-        run: npm install -g @anthropic-ai/claude-code@latest
-
-      - name: Run feedback-loop agent
+      # Reading merged approval PRs needs a token, so code does it and the agent reads one file.
+      - name: Collect human corrections (code)
         if: steps.gate.outputs.run == 'true'
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           LOOKBACK_DAYS: ${{ inputs.lookback_days || '35' }}
         run: |
-          claude -p "$(cat agents/feedback-loop/CLAUDE.md)" \
-            --allowedTools "Bash,Read,Write,Edit,Glob,Grep" \
-            --max-turns 100
+          python3 lib/feedback_inputs.py collect
+          mkdir -p .agent-out
 
-      # The agent writes the report but never commits to main itself; the
-      # proposal PR branch (if any) is the one git operation it owns.
+      # No shell, no token, no network. It can write the report, edit rubrics and
+      # sequence templates, and leave a PR description; the steps below publish.
+      - name: Run feedback-loop agent
+        if: steps.gate.outputs.run == 'true'
+        id: agent
+        uses: ./.github/actions/sandboxed-agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          prompt-file: agents/feedback-loop/CLAUDE.md
+          task: "Lookback window: ${{ inputs.lookback_days || '35' }} days."
+          allowed-tools: "Read,Write,Edit,Glob,Grep"
+          writable: |
+            feedback/reports/
+            docs/03-commercial-revenue/rubrics/
+            docs/03-commercial-revenue/sequences/
+            .agent-out/feedback-pr-body.md
+          role: lead
+          max-turns: "100"
+
+      # Rubric and template edits go to a PR, never straight to the default branch:
+      # lift them out of the working tree as a patch before the report is committed.
+      - name: Set the proposed edits aside
+        if: steps.gate.outputs.run == 'true'
+        id: proposal
+        run: |
+          : > "$RUNNER_TEMP/proposal.patch"
+          for d in docs/03-commercial-revenue/rubrics docs/03-commercial-revenue/sequences; do
+            [ -d "$d" ] || continue
+            git add -A -- "$d"
+          done
+          git diff --cached --binary > "$RUNNER_TEMP/proposal.patch"
+          git reset -q
+          # Undo the edits in the working tree: they now live only in the patch.
+          [ ! -s "$RUNNER_TEMP/proposal.patch" ] || git apply -R "$RUNNER_TEMP/proposal.patch"
+          if [ -s "$RUNNER_TEMP/proposal.patch" ]; then echo "any=true" >> "$GITHUB_OUTPUT"; else echo "any=false" >> "$GITHUB_OUTPUT"; fi
+
       - name: Commit monthly report
         if: steps.gate.outputs.run == 'true'
         run: |
-          git checkout main
           if [ -z "$(git status --porcelain feedback/reports/)" ]; then
             echo "No report written this month (no data in window)."
             exit 0
@@ -86,9 +114,35 @@ jobs:
           Agent: feedback-loop
           Agent-Model: claude-code
           Triggered-By: feedback-loop.yml"
+          # Pushes to the ref the run started from, so a test run on a branch never lands on main.
+          ok=0
           for i in 1 2 3 4 5; do
-            if git push origin main; then break; fi
-            echo "Push rejected (attempt $i/5); rebasing on origin/main..."
-            git pull --rebase origin main
-            sleep $((i * 2))
+            if git pull --rebase -q origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"; then ok=1; break; fi
+            sleep $((i * 5))
           done
+          [ "$ok" = 1 ]
+
+      # docs/ must never name a prospect. The check reads only what the patch adds
+      # and the PR description, and fails without printing the names it found.
+      - name: Open the proposal PR
+        if: steps.gate.outputs.run == 'true' && steps.proposal.outputs.any == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BODY=.agent-out/feedback-pr-body.md
+          [ -s "$BODY" ] || echo "Proposed rubric and template changes from the monthly feedback report. See feedback/reports/$(date +%Y-%m).md for the evidence." > "$BODY"
+          python3 lib/feedback_inputs.py check-names "$RUNNER_TEMP/proposal.patch" "$BODY"
+          BRANCH="feedback-loop/$(date +%Y-%m)-${{ github.run_id }}"
+          git config user.name "gtm-agent"
+          git config user.email "agent@users.noreply.github.com"
+          git checkout -q -b "$BRANCH"
+          git apply --index "$RUNNER_TEMP/proposal.patch"
+          git commit -q -m "feedback-loop: proposed rubric and template changes $(date +%Y-%m)
+
+          Agent: feedback-loop
+          Agent-Model: claude-code
+          Triggered-By: feedback-loop.yml"
+          git push -q -u origin "$BRANCH"
+          gh pr create --base "$GITHUB_REF_NAME" --head "$BRANCH" \
+            --title "Feedback loop: proposed rubric and template changes $(date +%Y-%m)" \
+            --body-file "$BODY"

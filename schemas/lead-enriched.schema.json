@@ -72,6 +72,8 @@
     },
     "signals_checked": { "type": "string", "format": "date", "description": "stamped every time the enrichment agent researches this lead, found or not" },
     "enrichment_date": { "type": "string", "format": "date" },
+    "email_lookup": { "enum": ["no_provider"], "description": "set by lib/enrichment.py when no email-finder key was configured, so not_found means not looked up" },
+    "email_retry_date": { "type": "string", "format": "date", "description": "stamped by the Hunter-only retry mode so a record is retried once" },
     "enrichment_note": { "type": "string" },
     "suppressed": { "type": "boolean" },
     "contact_location": { "type": "string", "description": "Contact location as reported by the source, e.g. 'Springfield, Illinois, United States'. Empty if unknown." },

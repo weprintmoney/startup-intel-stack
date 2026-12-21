@@ -25,6 +25,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install --quiet "jsonschema[format]" pyyaml
+        run: pip install --quiet "jsonschema[format]" pyyaml requests openpyxl
       - name: Run lib tests
         run: python -m unittest discover -s lib/tests -p "test_*.py" -v

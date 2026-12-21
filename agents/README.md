@@ -6,12 +6,12 @@ Lead pipeline, in order. Each agent has its own folder with a `CLAUDE.md` defini
 
 | # | Agent | In → Out | Mode |
 |---|-------|----------|------|
-| 1 | crawler | ICP criteria → `leads/raw/` via Apollo people search (skipped without `APOLLO_API_KEY`); also searches people at companies waiting in `leads/companies/` | find-leads |
-| 1b | apify-ingest | Apify actors (public-page LinkedIn people search + company-employees, Google Maps company discovery, job-posting signals, Meetup events) → `leads/raw/`, `leads/companies/`, `docs/01-market-intelligence/event-candidates.md` (requires `APIFY_API_KEY`; off until `apify_sources.enabled`) | find-leads |
+| 1 | crawler | ICP criteria → `leads/raw/` via Apollo people search through a local relay that holds the key (without `APOLLO_API_KEY` it reads a CSV export or writes nothing); also searches people at companies waiting in `leads/companies/` | find-leads |
+| 1b | apify-ingest | code runs the Apify actors and maps and deduplicates their output (`lib/apify_ingest.py`); the agent decides which candidates fit the ICP. Sources (public-page LinkedIn people search + company-employees, Google Maps company discovery, job-posting signals, Meetup events) → `leads/raw/`, `leads/companies/`, `docs/01-market-intelligence/event-candidates.md` (requires `APIFY_API_KEY`; off until `apify_sources.enabled`) | find-leads |
 | 2 | event-ingest | event CSV/XLSX → `leads/raw/` | find-leads |
 | 3 | dedup | `leads/raw/` → `leads/deduped/` (checks CRM via adapter) | find-leads |
 | 4 | pre-filter | hard ICP gates (incl. metro when `icp.locations` is set) + competitor suppression → `leads/pre-filtered/` | find-leads |
-| 5 | enrichment | email finding (Prospeo → Apollo → Hunter, whichever keys exist) + signal research → `leads/enriched/` | find-leads |
+| 5 | enrichment | code finds emails (`lib/enrichment.py`: Prospeo → Apollo → Hunter, whichever keys exist); the agent researches signals and code validates them → `leads/enriched/` | find-leads |
 | 6 | stack-profile **or** org-context-profile | per-company research selected by `icp.profile_agent`: tech stack from public code (`leads/stack-profiles/`) or organization context — metro presence, People leader, people-side signals, culture language (`leads/org-profiles/`) | find-leads |
 | 7 | qualifier-critic | rubric verdict (ICP fit, metro presence when configured, pain evidence, reachability, timing, disqualifiers) → `leads/critic/` | find-leads |
 | 8 | sequence-enrollment | drafts personalized touches → **approval PR** | find-and-draft |

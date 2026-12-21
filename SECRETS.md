@@ -2,6 +2,10 @@
 
 GitHub Actions secrets per instance repo. Set with `gh secret set NAME -R <owner>/<repo>`. Keys belong to the company running the instance — founders bring their own accounts. Every workflow skips gracefully (green no-op) when a secret it needs is absent, so set only what your tier uses.
 
+## Which step holds which key
+
+Agents read scraped text and web pages, so they hold as little as possible. An agent step gets `ANTHROPIC_API_KEY` and, where it searches, the Exa key. Every other key in this file is used by an ordinary workflow step that runs code and no model: the email finders by `lib/enrichment.py`, Apify by `lib/apify_ingest.py`, the CRM key by the selection and upsert steps, and Apollo search by a local relay (`lib/apollo_proxy.py`) that the crawler agent calls without seeing the key. `scripts/check_workflow_policy.py` fails lint if an agent step is handed anything else.
+
 ## Required (all tiers)
 
 | Secret | Powers | Notes |
@@ -12,7 +16,7 @@ GitHub Actions secrets per instance repo. Set with `gh secret set NAME -R <owner
 
 | Secret | Powers | Without it |
 |---|---|---|
-| `EXA_API_KEY` (or `EXA_AI_API`) | semantic search in signals, enrichment, Apify company-URL resolution, and the AEO fallback engine | degrades to plain web search. Workflows read `secrets.EXA_API_KEY || secrets.EXA_AI_API`, so either name works |
+| `EXA_API_KEY` (or `EXA_AI_API`) | semantic search in signals, enrichment, Apify company-URL resolution, and the AEO fallback engine | degrades to plain web search; Apify company-URL resolution falls back to Apollo, and without either key leaves the URL unresolved. Workflows read `secrets.EXA_API_KEY || secrets.EXA_AI_API`, so either name works |
 | `SLACK_WEBHOOK_URL` | notifications (digests, alerts, reply notices) | agents skip notifying |
 
 ## Content ops (all modes, optional quality boosters)
@@ -28,7 +32,7 @@ GitHub Actions secrets per instance repo. Set with `gh secret set NAME -R <owner
 |---|---|---|
 | `APIFY_API_KEY` | `apify-ingest.yml` — Apify actors: public-page LinkedIn people search and company-employees, Google Maps company discovery, Indeed job-posting signals, Meetup events (`lib/apify.py` also accepts the older name `APIFY_TOKEN`) | apify-ingest skips (green no-op) |
 | `PROSPEO_API_KEY` | email finding in enrichment — LinkedIn URL → verified email (1 credit per found email, none on a miss). Tried first when set; best fit for LinkedIn-sourced leads | enrichment tries Apollo/Hunter if present, else marks leads `not_found` |
-| `APOLLO_API_KEY` | Apollo people search in the crawler, `people/match` email fallback, LinkedIn company-URL resolution | crawler skips; enrichment relies on Prospeo |
+| `APOLLO_API_KEY` | Apollo people search in the crawler (through a local relay; the agent never holds the key), `people/match` email fallback, LinkedIn company-URL resolution | crawler skips; enrichment relies on Prospeo |
 | `HUNTER_API_KEY` | last email-finder fallback | enrichment relies on Prospeo (and Apollo if set) |
 | `ATTIO_API_KEY` / `AIRTABLE_API_KEY` | CRM backend (match `crm.provider`) | `crm.provider: none` uses local JSONL store |
 
