@@ -35,6 +35,11 @@ jobs:
           pip install --quiet ruff
           ruff check .
 
+      - name: Workflow policy (agents run only in the sandbox)
+        run: |
+          pip install --quiet pyyaml
+          python scripts/check_workflow_policy.py
+
       - name: actionlint (includes its shellcheck-on-run-blocks pass)
         run: |
           bash <(curl -s https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)

@@ -25,3 +25,9 @@ Mode column uses the `company.mode` names; an agent needs that mode or higher to
 Confidentiality: rule 6 in the repo's agent instructions (`CLAUDE.md`) bans named prospects in issues. Instances running `sending.provider: manual` keep contact names in issues labelled `lead` — those issues are the CRM. Everywhere else the rule stands.
 
 All agents above run in this template. See [Modes in the main README](../README.md#modes-how-much-is-switched-on) for what runs in each mode.
+
+## How agents run in CI
+
+Every agent step goes through one action, [`.github/actions/sandboxed-agent`](../.github/actions/sandboxed-agent/README.md). The agent works as a separate Unix user on a read-only copy of the repo, can write only the paths its step names, has only the tools its step lists, and holds the model key and at most a search key. Provider keys, the CRM key and the GitHub token stay with ordinary workflow steps, which fetch inputs into `.agent-in/` before the agent runs and commit, open PRs and call the CRM after it.
+
+`scripts/check_workflow_policy.py` runs in lint and fails any workflow that runs an agent another way. `sandbox-canary.yml` runs an agent that tries to break out and fails if anything gets through.
