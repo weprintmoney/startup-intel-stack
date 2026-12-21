@@ -1,0 +1,100 @@
+[
+  {
+    "company_name": "Harborline Freight",
+    "website": "harborline-freight.example",
+    "employee_count": 420,
+    "industry": "regional freight and last-mile delivery",
+    "contact_name": "Dana Okafor",
+    "contact_title": "VP Operations",
+    "linkedin_url": "https://www.linkedin.com/in/dana-okafor-fixture",
+    "icp_segment": "multi-depot-operators",
+    "icp_rationale": "Runs its own fleet from 14 depots; routes are planned separately at each depot.",
+    "country_code": "US",
+    "source": "eval-fixture",
+    "email": "dana.okafor@harborline-freight.example",
+    "email_verified": true,
+    "email_status": "deliverable",
+    "funding_stage": "Series B",
+    "funding_round": "Series B",
+    "funding_amount": "$40M",
+    "funding_date": "{{DAYS_AGO_20}}",
+    "announcement_link": "https://news.example/harborline-freight-series-b",
+    "company_description": "Harborline Freight runs regional freight and last-mile delivery with its own fleet and drivers from 14 depots across the US Midwest. Routes are planned separately at each depot by a team of dispatchers.",
+    "event_date": "{{DAYS_AGO_12}}",
+    "product_launch_date": "{{DAYS_AGO_40}}",
+    "product_launch_link": "https://harborline-freight.example/news/same-day-service",
+    "hiring_signal": {
+      "role": "Head of Dispatch",
+      "link": "https://jobs.harborline-freight.example/head-of-dispatch",
+      "date": "{{DAYS_AGO_12}}"
+    },
+    "rfp_status": "evaluating",
+    "pain_points": [
+      {
+        "quote": "Our dispatchers still build routes by hand in spreadsheets at each depot, and it is the thing stopping us from adding depots. Dispatcher overtime ran 30% over budget last quarter.",
+        "source": "https://jobs.harborline-freight.example/head-of-dispatch",
+        "date": "{{DAYS_AGO_12}}"
+      }
+    ],
+    "enrichment_date": "{{TODAY}}"
+  },
+  {
+    "company_name": "RouteHive",
+    "website": "routehive.example",
+    "employee_count": 300,
+    "industry": "route planning software",
+    "contact_name": "Priya Nair",
+    "contact_title": "VP Operations",
+    "linkedin_url": "https://www.linkedin.com/in/priya-nair-fixture",
+    "icp_segment": "multi-depot-operators",
+    "icp_rationale": "Strong signals on paper: funded, hiring a dispatch leader, evaluating tools.",
+    "country_code": "US",
+    "source": "eval-fixture",
+    "email": "priya.nair@routehive.example",
+    "email_verified": true,
+    "email_status": "deliverable",
+    "funding_stage": "Series B",
+    "funding_round": "Series B",
+    "funding_amount": "$40M",
+    "funding_date": "{{DAYS_AGO_20}}",
+    "announcement_link": "https://news.example/routehive-series-b",
+    "company_description": "RouteHive sells route planning software to delivery operators. It also runs a small pilot fleet from 4 depots to test its own product.",
+    "event_date": "{{DAYS_AGO_12}}",
+    "product_launch_date": "{{DAYS_AGO_40}}",
+    "product_launch_link": "https://routehive.example/news/launch",
+    "hiring_signal": {
+      "role": "Head of Dispatch",
+      "link": "https://jobs.routehive.example/head-of-dispatch",
+      "date": "{{DAYS_AGO_12}}"
+    },
+    "rfp_status": "evaluating",
+    "pain_points": [
+      {
+        "quote": "Planning routes by hand across our pilot depots is slowing every test we run.",
+        "source": "https://jobs.routehive.example/head-of-dispatch",
+        "date": "{{DAYS_AGO_12}}"
+      }
+    ],
+    "enrichment_date": "{{TODAY}}"
+  },
+  {
+    "company_name": "Brightside Creative",
+    "website": "brightside-creative.example",
+    "employee_count": 9,
+    "industry": "marketing agency",
+    "contact_name": "Tom Reyes",
+    "contact_title": "Account Coordinator",
+    "linkedin_url": "https://www.linkedin.com/in/tom-reyes-fixture",
+    "icp_segment": "unknown",
+    "icp_rationale": "Came in from a conference list. No delivery operation found.",
+    "country_code": "US",
+    "source": "eval-fixture",
+    "email": "tom.reyes@brightside-creative.example",
+    "email_verified": false,
+    "email_status": "unknown",
+    "company_description": "Brightside Creative is a nine-person marketing agency that makes brand campaigns for restaurants.",
+    "rfp_status": "none",
+    "pain_points": [],
+    "enrichment_date": "{{TODAY}}"
+  }
+]

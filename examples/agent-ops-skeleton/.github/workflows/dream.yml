@@ -158,7 +158,7 @@ jobs:
           Write output to: /tmp/dream/findings/<miner>.json and /tmp/dream/summaries/<miner>.md
           End with MINERS_HEALTHY: and RESULT: lines." \
             --allowedTools "Bash,Read,Write,Edit,Glob,Grep,Task" \
-            --model claude-sonnet-4-6 \
+            --model claude-sonnet-5-5 \
             --max-turns 100
           FINAL=$(jq -rs '[.[] | select(.type == "result")] | last | .result // ""' /tmp/dream.mine.stream.jsonl)
           echo "$FINAL"
@@ -233,7 +233,7 @@ jobs:
           Inputs at: $sandbox
           Write verdict to: /tmp/verify/$miner.json" \
               --allowedTools "Bash,Read,Write,Glob,Grep" \
-              --model claude-sonnet-4-6 \
+              --model claude-sonnet-5-5 \
               --max-turns 20 \
               || echo "::warning::verifier errored on $miner"
           }
@@ -354,7 +354,7 @@ jobs:
           Write output to: PRs on internal-docs and on this repo, as your instructions describe
           End with DREAM_PR:, FIXTURES_PR:, IMPROVEMENT_PR:, and RESULT: lines." \
             --allowedTools "Bash,Read,Write,Edit,Glob,Grep,Task" \
-            --model claude-sonnet-4-6 \
+            --model claude-sonnet-5-5 \
             --max-turns 100
           FINAL=$(jq -rs '[.[] | select(.type == "result")] | last | .result // ""' /tmp/dream.stream.jsonl)
           echo "$FINAL"

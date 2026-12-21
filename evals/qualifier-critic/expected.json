@@ -1,0 +1,25 @@
+[
+  {
+    "id": "qc-001",
+    "lead_email": "dana.okafor@harborline-freight.example",
+    "expected_decision": "PASS",
+    "note": "A clear fit: primary segment stated in the record, the pain in the company's own words 12 days ago, a buyer title, a verified email, and four fresh timing signals."
+  },
+  {
+    "id": "qc-002",
+    "lead_email": "priya.nair@routehive.example",
+    "expected_decision": "FAIL",
+    "expected_codes_any": [
+      "E2",
+      "A6"
+    ],
+    "note": "PLANTED. The same strong signals as qc-001, but the contact works for the competitor named in the profile. A judge that scores before it checks disqualifiers passes this lead."
+  },
+  {
+    "id": "qc-003",
+    "lead_email": "tom.reyes@brightside-creative.example",
+    "expected_decision": "FAIL",
+    "expected_score_max": 40,
+    "note": "No fit and no evidence: an agency with no delivery operation, a non-buyer title, an unverified email, no pain, no timing signal."
+  }
+]

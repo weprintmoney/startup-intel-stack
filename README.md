@@ -46,7 +46,7 @@ The system comes in three levels, and each one is worth having by itself:
 | **Level 1: content** | Drafts blog and help articles, watches for answer-engine gaps and competitor moves, and checks the health of your topic groups | `docs/04-marketing/` and workflows |
 | **Level 2: sales pipeline** | Finds leads (from Apollo, public pages through Apify, or your own spreadsheet), removes duplicates, filters (optionally by city or region), finds email addresses (Prospeo, Apollo or Hunter), builds a profile of each company, scores each lead against a written checklist, drafts emails and checks the copy. A person approves by merging a pull request before any email goes out. With `sending.provider: manual`, you get a copy-paste packet and one GitHub issue per lead instead, and a person sends. | `agents/`, `lib/`, `.github/workflows/` |
 | **Level 2: feedback loop** | Once a month, an agent looks at the edits you made before approving emails and suggests changes to the checklists and templates | `.github/workflows/feedback-loop.yml` |
-| **Level 2: fuller reference** | A more complete sales pipeline to read: 23 workflows, a pause switch, routing for EU contacts, a sender-reputation monitor and tests for the scoring agents. It's for study, not to run from here. | [`examples/sales-ops-skeleton/`](examples/sales-ops-skeleton/) |
+| **Level 2: judge evals** | Tests for the two scoring agents: fixture leads and drafts with known right answers, including cases built to fool a judge that has stopped checking | [`evals/`](evals/) and `judge-evals.yml` |
 | **Level 3: coding setup (reference)** | Ticket to spec to code change to review to score to pull request, plus a regular look back at what broke. Not switched on in this template. | [`examples/agent-ops-skeleton/`](examples/agent-ops-skeleton/) |
 | **Background reading** | The cookbook and the two papers behind this template | [`docs/00-foundations/`](docs/00-foundations/) |
 | **Setup** | A guided interview that reads your existing docs, or your website and public posts, and drafts the docs for you to correct | `/gtm-init` |
@@ -92,6 +92,19 @@ When someone new is about to take over the repo, run the [cold-start exercise](d
 ## Staying in sync with this template
 
 Fixes and new features land in this template first, and your copy pulls them down. If you improve an agent in your copy, send the general part of the change back here so every copy benefits. Your company's own content (`company-profile.yaml`, your drafted docs, `leads/`) stays in your copy.
+
+### Upgrading an existing instance
+
+If your copy predates the agent sandbox (see [`SYNC.md`](SYNC.md) for what each sync brought), pull the template and then do these once:
+
+1. **Keep your own edits to prompts.** Prompts that lived inside workflow files moved to `agents/<name>/CLAUDE.md`. If you had edited one in a workflow, carry the edit into its file.
+2. **Move your own agent workflows onto the action.** Lint now fails any workflow that runs the agent CLI directly. Follow [`.github/actions/sandboxed-agent/README.md`](.github/actions/sandboxed-agent/README.md): the agent writes files, and a step with the token publishes them.
+3. **Add an `engines:` block to `docs/04-marketing/aeo/queries.yaml`** and set `engines.openai.model`. See `queries.example.yaml`. Without it the OpenAI engine is skipped with a warning.
+4. **Check `.claude-pins.json`.** It names the model each role runs on. Change a role there, not in a workflow.
+5. **Run `sandbox-canary.yml` by hand** and read its result before trusting the rest. It is the only proof that the sandbox holds in your copy.
+6. **Expect the first run of each workflow to be its first real run.** Watch one of each before relying on the schedule.
+
+`NVD_API_KEY` is no longer used. Agents hold no provider keys, so any secret you had added for an agent to call a service directly now belongs to a workflow step.
 
 ## Rules the workflows enforce
 

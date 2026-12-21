@@ -38,11 +38,13 @@ MONITORED = {
     "smtp-send.yml": 28,               # hourly 8am-6pm ET M-F
     "reply-monitor.yml": 28,           # hourly 8am-6pm ET M-F
     "dedup-review.yml": 204,           # part of the weekly-crawl chain
+    "sandbox-canary.yml": 204,         # Mon weekly; a canary that stopped running proves nothing about the sandbox
+    "judge-evals.yml": 204,            # Mon weekly; same for the judges' planted cases
 }
-# Add a judge-evals.yml / evergreen-nurture.yml entry (204h ~ weekly) once
-# this repo schedules those workflows — they're intentionally absent
-# here so heartbeat never reports a "stale" workflow that doesn't exist yet.
-# apify-ingest.yml is likewise absent until its cron is enabled.
+# Add an evergreen-nurture.yml entry (204h ~ weekly) once this repo schedules
+# that workflow. It is absent so the heartbeat never reports a workflow that
+# does not run yet as stale. apify-ingest.yml is likewise absent until its
+# cron is enabled.
 
 # The automated send loop. Monitored only in find-and-draft mode with a
 # real email provider; with sending.provider "manual" these workflows are

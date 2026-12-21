@@ -16,7 +16,7 @@ name: Judge Golden-Set Evals
 # Use the `cases` dispatch input for cheap subset runs while iterating.
 #
 # Model routing: the `model_ref` dispatch input evals a CANDIDATE judge model
-# (e.g. claude-sonnet-4-6) against the golden set without touching main. A
+# (e.g. claude-sonnet-5-5) against the golden set without touching main. A
 # flip there blocks the candidate, it is not drift — auto-merge stays open.
 # If a cheaper model matches Opus verdicts, repoint the judges and cut the
 # cost of the pipeline's highest-frequency model call.
@@ -46,7 +46,7 @@ on:
         required: false
         default: ""
       model_ref:
-        description: "candidate judge model (e.g. claude-sonnet-4-6) — eval a PROPOSED model swap (a flip blocks the candidate instead of freezing auto-merge)"
+        description: "candidate judge model (e.g. claude-sonnet-5-5) — eval a PROPOSED model swap (a flip blocks the candidate instead of freezing auto-merge)"
         required: false
         default: ""
 
@@ -77,9 +77,9 @@ jobs:
       matrix:
         include:
           - judge: code-judge
-            model: claude-opus-4-7
+            model: claude-opus-5-5
           - judge: founder-voice-pr-reviewer
-            model: claude-opus-4-7
+            model: claude-opus-5-5
 
     outputs:
       secrets_missing: ${{ steps.gate.outputs.missing }}

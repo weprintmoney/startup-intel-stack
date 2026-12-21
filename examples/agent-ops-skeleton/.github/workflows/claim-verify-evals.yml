@@ -140,7 +140,7 @@ jobs:
           Inputs at: /tmp/claim-verify
           Write verdict to: /tmp/claim-verify/verdict.json" \
               --allowedTools "Bash,Read,Write,Glob,Grep" \
-              --model claude-sonnet-4-6 \
+              --model claude-sonnet-5-5 \
               --max-turns 30 \
               || echo "::warning::claim-verifier errored on $case (recorded as MISSING)"
             jq -rs '[.[] | select(.type == "result")] | last | .result // ""' "/tmp/streams/${case}.stream.jsonl" | tail -3

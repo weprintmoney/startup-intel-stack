@@ -187,7 +187,7 @@ jobs:
           Write output to: commits in ./product on branch $BRANCH (not pushed) and /tmp/review-output/changes.md
           End with exactly one RESULT: line." \
             --allowedTools "Bash,Read,Write,Edit,Glob,Grep" \
-            --model claude-sonnet-4-6 \
+            --model claude-sonnet-5-5 \
             --max-turns 80
           jq -rs '[.[] | select(.type == "result")] | last | .result // ""' /tmp/revise.stream.jsonl | tail -5
           bash scripts/result-line.sh /tmp/revise.stream.jsonl | tee -a "$GITHUB_OUTPUT"
@@ -363,7 +363,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           git pull --rebase origin main || true
-          bash scripts/record-provenance.sh "$IMPL_REPO" "$PR" "$BRANCH" "$SHA" "${ISSUE:--}" revise "$ROUND" "$RUN_URL" claude-sonnet-4-6
+          bash scripts/record-provenance.sh "$IMPL_REPO" "$PR" "$BRANCH" "$SHA" "${ISSUE:--}" revise "$ROUND" "$RUN_URL" claude-sonnet-5-5
 
       - name: Dispatch code-judge (next round)
         if: steps.gate.outputs.go == 'true' && steps.classify.outputs.outcome == 'revised'

@@ -181,7 +181,7 @@ jobs:
           Write output to: ./product/plan.md and ./product/spec.md (nothing else)
           End with exactly one RESULT: line." \
             --allowedTools "Bash,Read,Write,Glob,Grep" \
-            --model claude-sonnet-4-6 \
+            --model claude-sonnet-5-5 \
             --max-turns 60
           jq -rs '[.[] | select(.type == "result")] | last | .result // ""' /tmp/plan.stream.jsonl
           bash scripts/result-line.sh /tmp/plan.stream.jsonl | tee -a "$GITHUB_OUTPUT" > /tmp/plan.result
@@ -345,7 +345,7 @@ jobs:
           Write output to: commits on branch $BRANCH, pushed to origin
           End with exactly one RESULT: line." \
             --allowedTools "Bash,Read,Write,Edit,Glob,Grep" \
-            --model claude-sonnet-4-6 \
+            --model claude-sonnet-5-5 \
             --max-turns 150
           jq -rs '[.[] | select(.type == "result")] | last | .result // ""' /tmp/implement.stream.jsonl
           # One tested parser for every node's RESULT line (scripts/result-line.sh).
@@ -554,7 +554,7 @@ jobs:
           Inputs at: /tmp/review-input (diff.patch; spec.md or intent-note.md; ticket.json); ./internal-docs (read-only)
           Write output to: /tmp/review-output/review.md, first line VERDICT: approve or VERDICT: request-changes" \
             --allowedTools "Bash,Read,Write,Glob,Grep" \
-            --model claude-sonnet-4-6 \
+            --model claude-sonnet-5-5 \
             --max-turns 40
           [ -s /tmp/review-output/review.md ] || { echo "::error::reviewer wrote no review"; exit 1; }
           # The verdict line is the reviewer's contract; until now nothing read
@@ -622,7 +622,7 @@ jobs:
           Inputs at: /tmp/review-input (diff.patch; spec.md or intent-note.md; ticket.json); ./internal-docs (read-only)
           Write output to: /tmp/review-output/review.md, first line VERDICT: approve or VERDICT: request-changes" \
             --allowedTools "Bash,Read,Write,Glob,Grep" \
-            --model claude-opus-4-7 \
+            --model claude-opus-5-5 \
             --max-turns 40
           [ -s /tmp/review-output/review.md ] || { echo "::error::reviewer wrote no review"; exit 1; }
           # The verdict line is the reviewer's contract; until now nothing read
@@ -720,7 +720,7 @@ jobs:
           Write output to: /tmp/review-output/responses.md
           End with exactly one RESULT: line." \
             --allowedTools "Bash,Read,Write,Edit,Glob,Grep" \
-            --model claude-sonnet-4-6 \
+            --model claude-sonnet-5-5 \
             --max-turns 80
           FINAL=$(jq -rs '[.[] | select(.type == "result")] | last | .result // ""' /tmp/respond.stream.jsonl)
           echo "$FINAL"
@@ -1037,7 +1037,7 @@ jobs:
                   '{round: 0, stage: "implement", cost_usd: $c, sha: $sha, run_url: $url, note: "plan + implement + 2 reviews + respond"}')"
           gh pr edit "$PR" -R "$IMPL_REPO" --body-file /tmp/pr-body.md || echo "::warning::could not write the round block"
           git pull --rebase origin main || true
-          bash scripts/record-provenance.sh "$IMPL_REPO" "$PR" "$BRANCH" "$HEAD_SHA" "$ISSUE" implement - "$RUN_URL" claude-sonnet-4-6 claude-opus-4-7 \
+          bash scripts/record-provenance.sh "$IMPL_REPO" "$PR" "$BRANCH" "$HEAD_SHA" "$ISSUE" implement - "$RUN_URL" claude-sonnet-5-5 claude-opus-5-5 \
             || echo "::warning::provenance entry not recorded"
 
   alert-on-failure:

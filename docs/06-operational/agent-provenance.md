@@ -20,7 +20,7 @@ Commits from GitHub Actions workflows carry this trailer block (standard git tra
 
 ```text
 Agent: <workflow-file-stem>
-Agent-Model: <exact model id, e.g. claude-opus-4-7>
+Agent-Model: <exact model id, e.g. claude-opus-5-5>
 Agent-Harness: <harness@version (runner)>
 Agent-Instructions: <path/to/instruction/source>@<short SHA>
 Agent-Run: <full CI run URL>

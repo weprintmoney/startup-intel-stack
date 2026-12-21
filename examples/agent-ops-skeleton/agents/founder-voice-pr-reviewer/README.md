@@ -22,7 +22,7 @@ No trigger of its own — it is the `review-founder-voice` job inside `.github/w
 
 ## Secrets and variables
 
-`ANTHROPIC_API_KEY`, repo variable `ANTHROPIC_WORKSPACE_ID`; `BOT_APP_PRIVATE_KEY` + repo variable `BOT_APP_CLIENT_ID` (mint the internal-docs read-only token). No `SLACK_BOT_TOKEN`. Model is pinned in the workflow to `claude-opus-4-7` — the only Opus call in `implement.yml`; every other node runs `claude-sonnet-4-6`.
+`ANTHROPIC_API_KEY`, repo variable `ANTHROPIC_WORKSPACE_ID`; `BOT_APP_PRIVATE_KEY` + repo variable `BOT_APP_CLIENT_ID` (mint the internal-docs read-only token). No `SLACK_BOT_TOKEN`. Model is pinned in the workflow to `claude-opus-5-5` — the only Opus call in `implement.yml`; every other node runs `claude-sonnet-5-5`.
 
 ## Run it by hand
 

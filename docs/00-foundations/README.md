@@ -25,11 +25,10 @@ If you'd rather understand the thinking first, the two papers in this folder des
 
 The papers explain why. This template is one working example. Adapt it freely.
 
-## Then open a skeleton
+## Then open the skeleton
 
-Once you've read the papers, look at one of the reference skeletons under [`../../examples/`](../../examples/):
+Once you've read the papers, look at the reference skeleton under [`../../examples/`](../../examples/):
 
-- **A fuller level 2** in [`../../examples/sales-ops-skeleton/`](../../examples/sales-ops-skeleton/): the complete outbound sales pipeline with 23 workflows, a pause switch, routing for contacts in the EU, a sender-reputation monitor and tests for the scoring agents. It goes further than this template's own [`../../agents/`](../../agents/) pipeline.
 - **Level 3** in [`../../examples/agent-ops-skeleton/`](../../examples/agent-ops-skeleton/): the coding setup end to end, from a ticket coming in through a written spec, the code change, two independent reviews and a final score, to a record of how much each agent is trusted and a regular look back at what went wrong.
 
 [`../../examples/README.md`](../../examples/README.md) has a table that maps each step in *The Coding Harness* to the workflow, agent prompt or code file that does it. It's useful when you want to jump straight to the file behind one step.

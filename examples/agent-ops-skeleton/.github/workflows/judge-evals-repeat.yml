@@ -126,7 +126,7 @@ jobs:
           Inputs at: /tmp/review-input
           Write output to: /tmp/review-output/ (the files your instructions name: verdict.json + findings.md for code-judge; review.md for founder-voice-pr-reviewer)" \
                 --allowedTools "Bash,Read,Write,Glob,Grep" \
-                --model claude-opus-4-7 \
+                --model claude-opus-5-5 \
                 --max-turns 40 \
                 || echo "::warning::run $i errored on $case (recorded as MISSING)"
               python evals/run_eval.py collect --judge "$JUDGE" --case "$case" --results "/tmp/results/run-$i"
