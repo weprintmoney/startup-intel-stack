@@ -19,7 +19,7 @@ GitHub Actions secrets per instance repo. Set with `gh secret set NAME -R <owner
 
 | Secret | Powers | Without it |
 |---|---|---|
-| `OPENAI_API_KEY` | AEO checks against ChatGPT | AEO monitoring falls back to Exa (if set) or WebSearch and marks the engine column accordingly |
+| `OPENAI_API_KEY` | AEO checks against ChatGPT | AEO monitoring falls back to Exa (if set) and labels the results as a fallback; with no engine key at all it checks nothing. Set `engines.openai.model` in `docs/04-marketing/aeo/queries.yaml` |
 | `PERPLEXITY_API_KEY` | web-grounded AEO checks | same |
 
 ## Lead pipeline (find-leads and up)

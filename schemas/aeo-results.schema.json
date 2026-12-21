@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AEO results",
+  "description": "One answer-engine check run, written by lib/aeo_score.py.",
+  "type": "object",
+  "required": [
+    "date",
+    "engines",
+    "engines_down",
+    "queries",
+    "checks",
+    "checks_answered",
+    "hits",
+    "coverage_pct",
+    "below_threshold",
+    "gaps"
+  ],
+  "properties": {
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "engines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "engine",
+          "label",
+          "fallback",
+          "models"
+        ],
+        "properties": {
+          "engine": {
+            "enum": [
+              "openai",
+              "perplexity",
+              "exa"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "fallback": {
+            "type": "boolean"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "engines_down": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "queries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "segment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "query_id",
+          "engine",
+          "model",
+          "error",
+          "hit",
+          "position",
+          "competitors"
+        ],
+        "properties": {
+          "query_id": {
+            "type": "string"
+          },
+          "engine": {
+            "enum": [
+              "openai",
+              "perplexity",
+              "exa"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "Model id the engine reported for this answer."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hit": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "null when the call failed."
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "1 + competitors named before the first brand mention; null on a miss."
+          },
+          "competitors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cited_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "answer": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "checks_answered": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "hits": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "coverage_pct": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100
+    },
+    "alert_threshold_pct": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "below_threshold": {
+      "type": "boolean"
+    },
+    "previous": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "query_id",
+          "text",
+          "engines_missed",
+          "answered_instead"
+        ],
+        "properties": {
+          "query_id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engines_missed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "answered_instead": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
