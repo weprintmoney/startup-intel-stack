@@ -10,7 +10,11 @@
 # Required secrets: ANTHROPIC_API_KEY, APIFY_API_KEY.
 # Optional secrets: EXA_API_KEY or EXA_AI_API (Exa resolves LinkedIn company URLs),
 #                   APOLLO_API_KEY (same, via Apollo), SLACK_WEBHOOK_URL (failure alerts).
-#                   Without any of them the agent falls back to one WebSearch per company.
+#                   Without Exa or Apollo, LinkedIn company URLs stay unresolved.
+#
+# Who holds what: lib/apify_ingest.py runs the actors, maps and deduplicates
+# (the only step with the Apify token). The agent, in the sandbox with file
+# tools only, decides which candidates fit the ICP. Code then writes the files.
 name: Apify Ingest
 
 on:
@@ -89,26 +93,50 @@ jobs:
 
       - name: Install Python dependencies
         if: steps.gate.outputs.run == 'true'
-        run: pip install pyyaml jsonschema exa-py==2.14.0
+        run: pip install pyyaml jsonschema requests exa-py==2.14.0
 
-      - name: Set up Claude Code
+      # Runs the actors, maps their items to lead and company candidates, and drops
+      # competitors and anything already in the pipeline. No model runs here.
+      - name: Run Apify sources (code)
         if: steps.gate.outputs.run == 'true'
-        run: npm install -g @anthropic-ai/claude-code@latest
-
-      - name: Run apify-ingest agent
-        if: steps.gate.outputs.run == 'true'
+        id: fetch
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           APIFY_API_KEY: ${{ secrets.APIFY_API_KEY }}
-          APOLLO_API_KEY: ${{ secrets.APOLLO_API_KEY }} # optional; company URL resolution only
-          EXA_API_KEY: ${{ secrets.EXA_API_KEY || secrets.EXA_AI_API }} # optional; either secret name works
           SOURCE_IDS: ${{ inputs.source_ids }}
           DRY_RUN: ${{ inputs.dry_run }}
           MAX_ITEMS: ${{ inputs.max_items }}
         run: |
-          claude -p "$(cat agents/apify-ingest/CLAUDE.md)" \
-            --allowedTools "Bash,Read,Write,WebSearch" \
-            --max-turns 80
+          python3 lib/apify_ingest.py fetch
+          mkdir -p .agent-out
+
+      # Scraped profile and listing text is untrusted. The agent has file tools
+      # only, sees the candidates and the ICP, and writes one decisions file.
+      - name: Run apify-ingest agent
+        if: steps.gate.outputs.run == 'true' && inputs.dry_run != true && steps.fetch.outputs.candidates != '0'
+        uses: ./.github/actions/sandboxed-agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          prompt-file: agents/apify-ingest/CLAUDE.md
+          allowed-tools: "Read,Write,Glob,Grep"
+          readable: |
+            .agent-in/apify/
+            company-profile.yaml
+            docs/01-market-intelligence/icp.md
+            docs/01-market-intelligence/ideal-customer-profile.md
+          writable: |
+            .agent-out/apify-decisions.json
+          role: bulk
+          max-turns: "80"
+
+      # Writes the kept leads and companies, the event table, and the searched
+      # stamps; resolves LinkedIn company URLs when a search key is present.
+      - name: Write results (code)
+        if: steps.gate.outputs.run == 'true' && inputs.dry_run != true
+        env:
+          APOLLO_API_KEY: ${{ secrets.APOLLO_API_KEY }} # optional; company URL resolution only
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY || secrets.EXA_AI_API }} # optional; either secret name works
+        run: python3 lib/apify_ingest.py apply
 
       - name: Validate written data
         if: steps.gate.outputs.run == 'true' && inputs.dry_run != true
@@ -142,10 +170,13 @@ jobs:
           Agent: apify-ingest
           Agent-Model: claude-code
           Triggered-By: apify-ingest.yml"
+            # Pushes to the ref the run started from, so a test run on a branch never lands on main.
+            ok=0
             for attempt in 1 2 3 4 5; do
-              if git pull --rebase origin main && git push; then break; fi
+              if git pull --rebase -q origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"; then ok=1; break; fi
               echo "push attempt $attempt failed — retrying"; sleep $((attempt * 5))
             done
+            [ "$ok" = 1 ]
             echo "committed=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -158,7 +189,7 @@ jobs:
         run: |
           gh workflow run enrichment.yml \
             --repo ${{ github.repository }} \
-            --ref main
+            --ref "$GITHUB_REF_NAME"
 
       - name: Notify on failure
         if: failure()

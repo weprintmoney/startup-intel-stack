@@ -116,7 +116,8 @@ def main() -> int:
     if remaining > 0 and committed:
         args = [
             "gh", "workflow", "run", "enrichment.yml",
-            "--repo", os.environ["GITHUB_REPOSITORY"], "--ref", "main",
+            "--repo", os.environ["GITHUB_REPOSITORY"],
+            "--ref", os.environ.get("GITHUB_REF_NAME") or "main",  # a test run on a branch stays on it
         ]
         if signal_refresh:
             args += ["-f", "signal_refresh=true"]

@@ -20,6 +20,7 @@ permissions:
 jobs:
   stack-profile:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: write
       actions: write # trigger downstream dedup-review workflow
@@ -52,24 +53,46 @@ jobs:
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Claude Code
-        if: steps.gate.outputs.run == 'true'
-        run: npm install -g @anthropic-ai/claude-code@latest
-
       - name: Install Python dependencies
         if: steps.gate.outputs.run == 'true'
-        run: pip install exa-py==2.14.0 pyyaml
+        run: pip install requests pyyaml
 
-      - name: Run stack-profile agent
+      # Selection is a filter with a right answer, so code does it: deliverable,
+      # not suppressed, not a competitor, not profiled yet, up to MAX_LEADS.
+      - name: Select leads to profile (code)
         if: steps.gate.outputs.run == 'true'
+        id: todo
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          EXA_API_KEY: ${{ secrets.EXA_API_KEY || secrets.EXA_AI_API }} # optional; agent falls back to web search
           MAX_LEADS: ${{ inputs.max_leads || '15' }}
         run: |
-          claude -p "$(cat agents/stack-profile/CLAUDE.md)" \
-            --allowedTools "Bash,Read,Write,WebSearch" \
-            --max-turns 80
+          python3 lib/profile_todo.py select --kind stack
+          echo "file=leads/stack-profiles/$(date -u +%F).json" >> "$GITHUB_OUTPUT"
+
+      # Reads the web, so: it sees its list, the search helper, the schema and the
+      # company's own positioning, and can write one dated file.
+      - name: Run stack-profile agent
+        if: steps.gate.outputs.run == 'true' && steps.todo.outputs.count != '0'
+        uses: ./.github/actions/sandboxed-agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY || secrets.EXA_AI_API }} # optional; either secret name works; the agent falls back to web search
+        with:
+          prompt-file: agents/stack-profile/CLAUDE.md
+          task: "Write your output to ${{ steps.todo.outputs.file }} and nowhere else."
+          allowed-tools: "Read,Write,WebSearch,Bash(python3 lib/exa_search.py:*)"
+          readable: |
+            .agent-in/profile-todo.json
+            lib/exa_search.py
+            schemas/stack-profile.schema.json
+            company-profile.yaml
+            docs/01-market-intelligence/positioning-architecture.md
+            docs/05-product/
+          writable: |
+            ${{ steps.todo.outputs.file }}
+          pass-env: EXA_API_KEY
+          pip-packages: exa-py==2.14.0
+          role: worker
+          max-turns: "80"
 
       - name: Commit stack profiles
         if: steps.gate.outputs.run == 'true'
@@ -88,12 +111,13 @@ jobs:
           Agent-Model: claude-code
           Triggered-By: stack-profile.yml"
             # Push race: concurrent workflows push to main. Retry with rebase.
+            # Pushes to the ref the run started from, so a test run on a branch never lands on main.
+            ok=0
             for i in 1 2 3 4 5; do
-              if git push; then break; fi
-              echo "Push rejected (attempt $i/5); rebasing on origin/main..."
-              git pull --rebase origin main
-              sleep $((i * 2))
+              if git pull --rebase -q origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"; then ok=1; break; fi
+              sleep $((i * 5))
             done
+            [ "$ok" = 1 ]
             echo "committed=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -104,4 +128,4 @@ jobs:
         run: |
           gh workflow run dedup-review.yml \
             --repo ${{ github.repository }} \
-            --ref main
+            --ref "$GITHUB_REF_NAME"

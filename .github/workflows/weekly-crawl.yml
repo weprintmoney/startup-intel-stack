@@ -14,6 +14,7 @@ permissions:
 jobs:
   crawl:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: write
       actions: write # trigger downstream enrichment workflow
@@ -41,19 +42,63 @@ jobs:
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Claude Code
+      # The Apollo key stays with this relay (runner user). The agent, a different
+      # user with no key, reaches Apollo only through it: search endpoints only,
+      # a fixed number of calls, never personal emails or phone numbers.
+      - name: Start the Apollo relay
         if: steps.gate.outputs.run == 'true'
-        run: npm install -g @anthropic-ai/claude-code@latest
+        id: relay
+        env:
+          APOLLO_API_KEY: ${{ secrets.APOLLO_API_KEY }} # optional; without it the agent falls back to a CSV export or writes nothing
+        run: |
+          TODAY=$(date -u +%F)
+          {
+            echo "file=leads/raw/$TODAY.json"
+            echo "company_file=leads/raw/$TODAY-people-at-company.json"
+          } >> "$GITHUB_OUTPUT"
+          mkdir -p .agent-out
+          if [ -z "$APOLLO_API_KEY" ]; then
+            echo "::notice::APOLLO_API_KEY not set — no relay; the crawler can only read leads/raw/lsa-export.csv."
+            echo "apollo=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          nohup python3 lib/apollo_proxy.py --max-calls 80 > "$RUNNER_TEMP/apollo-relay.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/apollo-relay.pid"
+          sleep 2
+          kill -0 "$(cat "$RUNNER_TEMP/apollo-relay.pid")" || { cat "$RUNNER_TEMP/apollo-relay.log"; exit 1; }
+          echo "apollo=yes" >> "$GITHUB_OUTPUT"
 
       - name: Run crawler agent
         if: steps.gate.outputs.run == 'true'
+        uses: ./.github/actions/sandboxed-agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          APOLLO_API_KEY: ${{ secrets.APOLLO_API_KEY }} # optional; agent falls back to CSV export or exits cleanly
+        with:
+          prompt-file: agents/crawler/CLAUDE.md
+          task: |
+            Apollo relay running: ${{ steps.relay.outputs.apollo }}
+            Contact leads go to ${{ steps.relay.outputs.file }}
+            People-at-company leads go to ${{ steps.relay.outputs.company_file }}
+            The list of companies you searched goes to .agent-out/companies-searched.json
+            Those three files are the only ones you can write.
+          allowed-tools: "Read,Write,Glob,Grep,Bash(python3 lib/apollo_search.py:*)"
+          writable: |
+            ${{ steps.relay.outputs.file }}
+            ${{ steps.relay.outputs.company_file }}
+            .agent-out/companies-searched.json
+          role: worker
+          max-turns: "80"
+
+      - name: Stop the Apollo relay
+        if: always()
         run: |
-          claude -p "$(cat agents/crawler/CLAUDE.md)" \
-            --allowedTools "Bash,Read,Write" \
-            --max-turns 60
+          [ -f "$RUNNER_TEMP/apollo-relay.pid" ] && kill "$(cat "$RUNNER_TEMP/apollo-relay.pid")" 2>/dev/null || true
+          cat "$RUNNER_TEMP/apollo-relay.log" 2>/dev/null || true
+
+      - name: Mark searched companies (code)
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          pip install -q requests pyyaml
+          python3 lib/company_leads.py stamp
 
       - name: Commit raw leads
         if: steps.gate.outputs.run == 'true'
@@ -61,19 +106,27 @@ jobs:
         run: |
           git config user.name "gtm-agent"
           git config user.email "agent@users.noreply.github.com"
-          git add leads/raw/
+          # leads/companies/ exists only once a company source has run.
+          for d in leads/raw leads/companies; do [ ! -d "$d" ] || git add "$d"; done
           if git diff --staged --quiet; then
             echo "committed=false" >> "$GITHUB_OUTPUT"
             echo "No new raw leads."
-          else
-            git commit -m "crawl: raw leads $(date +%F)
+            exit 0
+          fi
+          git commit -m "crawl: raw leads $(date +%F)
 
           Agent: crawler
           Agent-Model: claude-code
           Triggered-By: weekly-crawl.yml"
-            git pull --rebase origin main && git push
-            echo "committed=true" >> "$GITHUB_OUTPUT"
-          fi
+          # Other workflows push data too; rebase and retry so a race never drops a run's leads.
+          # Pushes to the ref the run started from, so a test run on a branch never lands on main.
+          ok=0
+          for i in 1 2 3 4 5; do
+            if git pull --rebase -q origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"; then ok=1; break; fi
+            sleep $((i * 7))
+          done
+          [ "$ok" = 1 ]
+          echo "committed=true" >> "$GITHUB_OUTPUT"
 
       - name: Trigger enrichment (runs dedup + pre-filter first)
         if: steps.gate.outputs.run == 'true' && steps.commit.outputs.committed == 'true'
@@ -82,4 +135,4 @@ jobs:
         run: |
           gh workflow run enrichment.yml \
             --repo ${{ github.repository }} \
-            --ref main
+            --ref "$GITHUB_REF_NAME"

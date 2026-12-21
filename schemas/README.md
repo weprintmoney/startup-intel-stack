@@ -10,7 +10,7 @@ One JSON Schema (Draft 2020-12) per data-file shape, validated by
 | `leads/deduped/*.json` (array) | `lead-deduped` | lead-raw + `prior_contact` |
 | `leads/pre-filtered/*.json` except `*-rejects.json` (array) | `lead-pre-filtered` | Passed pre-filter's structural gate |
 | `leads/pre-filtered/*-rejects.json` (array) | `lead-reject` | Failed the gate; diverges from lead-pre-filtered (no `eu_flagged`/`mql_score` requirement, adds `reject_reason`) |
-| `leads/enriched/*.json` (array) | `lead-enriched` | lead-pre-filtered + email-finder result + opportunistic signal fields |
+| `leads/enriched/*.json` (array) | `lead-enriched` | lead-pre-filtered + email-finder result (written by `lib/enrichment.py`) + signal fields the research agent found and code validated |
 | `leads/critic/*.json` (array) | `critic-verdict` | Qualifier-critic's rubric output |
 | `leads/org-profiles/*.json` (array) | `org-context-profile` | Org-context-profile agent's per-lead organisation inference (fixed dimension set; `{value, confidence, evidence}` per field) |
 | `sends/queue/*.json` (one object per file) | `send-touch` | Email touches, sent by smtp-send |

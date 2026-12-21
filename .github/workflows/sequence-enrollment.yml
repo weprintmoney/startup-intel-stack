@@ -21,6 +21,7 @@ permissions:
 jobs:
   enroll:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: write
       pull-requests: write
@@ -69,54 +70,75 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: pip install requests pyyaml
 
-      - name: Set up Claude Code
+      # Who gets drafted for is a lookup with a right answer (suppression, the
+      # already-drafted check, the CRM or critic gate, the cap), so code does it.
+      # This is the only step that holds the CRM key.
+      - name: Select leads to draft for (code)
         if: steps.gate.outputs.run == 'true'
-        run: npm install -g @anthropic-ai/claude-code@latest
-
-      - name: Run enrollment agent
-        if: steps.gate.outputs.run == 'true'
+        id: todo
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CRM_API_KEY: ${{ secrets[steps.gate.outputs.crm_secret || 'CRM_API_KEY'] }}
+          SUPPRESSION_LIST_PATH: suppression/list.jsonl
           MAX_LEADS: ${{ inputs.max_leads }}
           SKIP_CRM_GATE: ${{ inputs.skip_crm_gate }}
         run: |
-          # Prepend an explicit imperative — headless agents have been
-          # observed printing a menu of what they *could* do instead of
-          # doing it. The CLAUDE.md's "Execution contract" alone isn't
-          # always sufficient.
-          PROMPT=$'START NOW. Read the env vars (SKIP_CRM_GATE, MAX_LEADS), select eligible leads, and draft the queue files. Do not print options, do not ask what to do, do not offer a status check first. This is your batch run — write drafts to sends/queue/ and sends/linkedin/, then print a summary and exit.\n\n---\n\n'$(cat agents/sequence-enrollment/CLAUDE.md)
-          claude -p "$PROMPT" \
-            --allowedTools "Bash,Read,Write" \
-            --max-turns 60
+          PROVIDER=$(yq '.crm.provider // "none"' company-profile.yaml)
+          if [ "$PROVIDER" != "none" ] && [ -z "$CRM_API_KEY" ]; then
+            echo "::warning::crm.provider is '$PROVIDER' but its API key secret is unset — using the local store."
+            export CRM_PROVIDER=none
+          fi
+          python3 lib/enrollment_todo.py enroll
+
+      # The drafter reads scraped lead text, so it runs in the sandbox with file
+      # tools only and can write nothing but draft files. The task line exists
+      # because headless agents have printed a menu of options instead of drafting.
+      - name: Run enrollment agent
+        if: steps.gate.outputs.run == 'true' && steps.todo.outputs.count != '0'
+        uses: ./.github/actions/sandboxed-agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          prompt-file: agents/sequence-enrollment/CLAUDE.md
+          task: "Begin now: draft the queue files for every lead on the list, then print the summary. Do not list options or ask what to do."
+          allowed-tools: "Read,Write,Glob,Grep"
+          writable: |
+            sends/queue/
+            sends/linkedin/
+          role: worker
+          max-turns: "80"
 
       - name: Check for drafts
         if: steps.gate.outputs.run == 'true'
         id: drafts
         run: |
-          if git diff --quiet && [ -z "$(git status --porcelain sends/)" ]; then
+          mkdir -p .agent-in
+          git status --porcelain --untracked-files=all -- sends/queue sends/linkedin \
+            | awk '{print $2}' | grep '\.json$' | sort > .agent-in/copy-batch.txt || true
+          if [ -s .agent-in/copy-batch.txt ]; then
+            echo "any=true" >> "$GITHUB_OUTPUT"
+            echo "$(wc -l < .agent-in/copy-batch.txt) draft file(s) in this batch"
+          else
             echo "any=false" >> "$GITHUB_OUTPUT"
             echo "No queue files drafted — nothing to enroll."
-          else
-            echo "any=true" >> "$GITHUB_OUTPUT"
           fi
 
       # Gate: blind evaluator scores each lead's touch-1 draft against the
-      # copy-evaluator rubric. Separate Claude invocation — it never sees the
-      # drafting agent's reasoning, only the drafts, the enrichment records,
-      # and the rubric.
+      # copy-evaluator rubric. A separate run: it never sees the drafting
+      # agent's reasoning, only the drafts, the enrichment records and the
+      # rubric, and it can write nothing but verdicts.
       - name: Run copy-evaluator gate
         if: steps.gate.outputs.run == 'true' && steps.drafts.outputs.any == 'true'
+        uses: ./.github/actions/sandboxed-agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          # Same START-NOW prepend pattern as enrollment: without it the
-          # evaluator has printed what it *would* do without writing the
-          # verdicts file, tripping the downstream fail-closed step.
-          PROMPT=$'START NOW. Score every touch-1 draft under sends/queue/ against the copy-evaluator rubric and write the batch verdict to sends/verdicts/YYYY-MM-DD.json (today, UTC). LinkedIn drafts under sends/linkedin/ are exempt and should NOT be scored. Do not print options, do not ask what to do — begin scoring and write the verdicts file.\n\n---\n\n'$(cat agents/copy-evaluator/CLAUDE.md)
-          claude -p "$PROMPT" \
-            --allowedTools "Bash,Read,Write" \
-            --max-turns 40
+        with:
+          prompt-file: agents/copy-evaluator/CLAUDE.md
+          task: "Begin now: score the batch and write the verdicts file. Do not list options or ask what to do."
+          allowed-tools: "Read,Write,Glob,Grep"
+          writable: |
+            sends/verdicts/
+          role: judge
+          max-turns: "50"
 
       # Deterministic maker/checker split: the evaluator only writes verdicts;
       # this step moves FAILed leads' drafts to sends/rejected/ so they still

@@ -2,6 +2,11 @@
 # Consolidates the pre-enrichment gates (CRM name-dedup, hard ICP filters)
 # with enrichment itself so cheap filters always run before API credits are
 # spent. Triggered by weekly-crawl / event-ingest, or manually.
+#
+# Who holds what: the email-finder keys are used only by lib/enrichment.py, in
+# a step with no model. The two agents (pre-filter, research) run through the
+# sandboxed-agent action with no provider key and no write token; code
+# validates what the research agent found before it reaches a lead record.
 name: Lead Enrichment
 
 on:
@@ -22,6 +27,7 @@ permissions:
 jobs:
   enrich:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     permissions:
       contents: write
       actions: write # re-dispatch + trigger the selected profile agent (icp.profile_agent)
@@ -59,10 +65,6 @@ jobs:
       - name: Install dependencies
         if: steps.gate.outputs.run == 'true'
         run: pip install requests pyyaml exa-py==2.14.0
-
-      - name: Set up Claude Code
-        if: steps.gate.outputs.run == 'true'
-        run: npm install -g @anthropic-ai/claude-code@latest
 
       # Stage 1 — CRM name-dedup (skipped in retry/refresh modes; those
       # operate on already-enriched files). Degrades to the local store if
@@ -125,31 +127,78 @@ jobs:
               print(f"  Output:  {len(survivors)} leads -> {out_path}")
           PYEOF
 
-      # Stage 2 — pre-filter (hard ICP gates, no API spend)
+      # Stage 2 — pre-filter (hard ICP gates, no API spend). File tools only.
       - name: Run pre-filter agent
         if: steps.gate.outputs.run == 'true' && inputs.retry_not_found != true && inputs.signal_refresh != true
+        uses: ./.github/actions/sandboxed-agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          claude -p "$(cat agents/pre-filter/CLAUDE.md)" \
-            --allowedTools "Bash,Read,Write" \
-            --max-turns 40
+        with:
+          prompt-file: agents/pre-filter/CLAUDE.md
+          allowed-tools: "Read,Write,Glob,Grep"
+          writable: |
+            leads/pre-filtered/
+          role: bulk
+          max-turns: "60"
 
-      # Stage 3 — enrichment (email finding + signal research)
-      - name: Run enrichment agent
+      # Stage 3a — email lookup. The only step that sees the provider keys; no model runs here.
+      - name: Email lookup (code)
         if: steps.gate.outputs.run == 'true'
+        id: todo
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          HUNTER_API_KEY: ${{ secrets.HUNTER_API_KEY }} # optional
-          APOLLO_API_KEY: ${{ secrets.APOLLO_API_KEY }} # optional
           PROSPEO_API_KEY: ${{ secrets.PROSPEO_API_KEY }} # optional; LinkedIn URL -> verified email, tried first when set
-          EXA_API_KEY: ${{ secrets.EXA_API_KEY || secrets.EXA_AI_API }} # optional; either secret name works, lib/exa_search.py reads EXA_API_KEY; agent falls back to web search
+          APOLLO_API_KEY: ${{ secrets.APOLLO_API_KEY }} # optional
+          HUNTER_API_KEY: ${{ secrets.HUNTER_API_KEY }} # optional
           RETRY_NOT_FOUND: ${{ inputs.retry_not_found }}
           SIGNAL_REFRESH: ${{ inputs.signal_refresh }}
         run: |
-          claude -p "$(cat agents/enrichment/CLAUDE.md)" \
-            --allowedTools "Bash,Read,Write,WebSearch" \
-            --max-turns 200
+          if [ "$SIGNAL_REFRESH" = "true" ]; then
+            python3 lib/enrichment.py todo
+          elif [ "$RETRY_NOT_FOUND" = "true" ]; then
+            python3 lib/enrichment.py retry
+          else
+            python3 lib/enrichment.py lookup
+          fi
+          N=$(jq length .agent-in/research-todo.json 2>/dev/null || echo 0)
+          echo "count=$N" >> "$GITHUB_OUTPUT"
+          echo "$N lead(s) to research"
+          mkdir -p .agent-out
+          # A copy the agent can't touch: merge accepts research only for leads on this list.
+          [ "$N" = "0" ] || cp .agent-in/research-todo.json "$RUNNER_TEMP/research-todo.json"
+
+      # Stage 3b — signal research. Reads the web, so: its to-do list, the search
+      # helper and the company's own positioning are all it can see, and one file
+      # is all it can write. A failure here (turn cap, API error) must not lose
+      # the lookups above, so the job carries on and the last step reports it.
+      - name: Research agent
+        id: agent
+        if: steps.gate.outputs.run == 'true' && steps.todo.outputs.count != '0'
+        timeout-minutes: 60
+        continue-on-error: true
+        uses: ./.github/actions/sandboxed-agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY || secrets.EXA_AI_API }} # optional; either secret name works; the agent falls back to web search
+        with:
+          prompt-file: agents/enrichment/CLAUDE.md
+          allowed-tools: "Read,Write,WebSearch,Bash(python3 lib/exa_search.py:*)"
+          readable: |
+            .agent-in/research-todo.json
+            lib/exa_search.py
+            company-profile.yaml
+            docs/01-market-intelligence/positioning.md
+            docs/01-market-intelligence/positioning-architecture.md
+          writable: |
+            .agent-out/research.json
+          pass-env: EXA_API_KEY
+          pip-packages: exa-py==2.14.0
+          role: worker
+          max-turns: "200"
+          fail-on-error: "false"
+
+      - name: Merge research (code)
+        if: steps.gate.outputs.run == 'true' && steps.todo.outputs.count != '0'
+        run: python3 lib/enrichment.py merge --todo "$RUNNER_TEMP/research-todo.json"
 
       - name: Commit pipeline output
         if: steps.gate.outputs.run == 'true'
@@ -160,99 +209,45 @@ jobs:
           git add leads/deduped/ leads/pre-filtered/ leads/enriched/
           if git diff --staged --quiet; then
             echo "committed=false" >> "$GITHUB_OUTPUT"
-          else
-            git commit -m "enrich: dedup + pre-filter + enriched leads $(date +%F)
+            exit 0
+          fi
+          git commit -m "enrich: dedup + pre-filter + enriched leads $(date +%F)
 
           Agent: enrichment
           Agent-Model: claude-code
           Triggered-By: enrichment.yml"
-            # Push race: concurrent workflows push to main. Retry with rebase.
-            for i in 1 2 3 4 5; do
-              if git push; then break; fi
-              echo "Push rejected (attempt $i/5); rebasing on origin/main..."
-              git pull --rebase origin main
-              sleep $((i * 2))
-            done
-            echo "committed=true" >> "$GITHUB_OUTPUT"
-          fi
+          # Concurrent workflows push too; rebase and retry. Pushes to the ref the run
+          # started from, so a test run on a branch never lands on main.
+          ok=0
+          for i in 1 2 3 4 5; do
+            if git pull --rebase -q origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"; then ok=1; break; fi
+            sleep $((i * 5))
+          done
+          [ "$ok" = 1 ]
+          echo "committed=true" >> "$GITHUB_OUTPUT"
 
-      # The agent processes at most 40 leads per run. If it made progress and
-      # work remains, re-dispatch with the same inputs to continue the batch.
-      # No progress + work remaining means something is wrong — don't loop.
+      # At most 40 leads per run. If this run made progress and work remains,
+      # re-dispatch with the same inputs. No progress with work remaining hands
+      # off downstream instead of looping (lib/enrichment_redispatch.py).
       - name: Re-dispatch if work remains
         id: redispatch
-        if: steps.gate.outputs.run == 'true' && steps.commit.outputs.committed == 'true'
+        if: steps.gate.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SIGNAL_REFRESH: ${{ inputs.signal_refresh }}
           RETRY_NOT_FOUND: ${{ inputs.retry_not_found }}
-        run: |
-          python3 - <<'PYEOF'
-          import json, os, subprocess
-          from pathlib import Path
-
-          signal_refresh = os.environ.get("SIGNAL_REFRESH") == "true"
-          remaining = 0
-
-          def suppressed_sets():
-              emails, domains = set(), set()
-              p = Path("suppression/list.jsonl")
-              if p.exists():
-                  for line in p.read_text().splitlines():
-                      if line.strip():
-                          r = json.loads(line)
-                          if r.get("email"):
-                              emails.add(r["email"].lower())
-                          if r.get("domain"):
-                              domains.add(r["domain"].lower())
-              return emails, domains
-
-          if signal_refresh:
-              SIGNALS = ("pain_points", "event_date", "funding_date",
-                         "hiring_signal", "product_launch_date", "rfp_status")
-              sup_emails, sup_domains = suppressed_sets()
-              seen = set()
-              for f in Path("leads/enriched").glob("*.json"):
-                  for lead in json.loads(f.read_text()):
-                      email = (lead.get("email") or "").lower()
-                      if not email or lead.get("email_status") != "deliverable":
-                          continue
-                      if email in seen or email in sup_emails:
-                          continue
-                      if email.split("@")[-1] in sup_domains:
-                          continue
-                      seen.add(email)
-                      if not any(k in lead for k in SIGNALS) and "signals_checked" not in lead:
-                          remaining += 1
-          else:
-              enriched = {p.stem for p in Path("leads/enriched").glob("*.json")}
-              remaining = sum(
-                  1 for p in Path("leads/pre-filtered").glob("*.json")
-                  if not p.stem.endswith("-rejects") and p.stem not in enriched
-              )
-
-          print(f"remaining work items: {remaining}")
-          gh_out = os.environ.get("GITHUB_OUTPUT")
-          if gh_out:
-              with open(gh_out, "a") as f:
-                  f.write(f"remaining={remaining}\n")
-          if remaining > 0:
-              args = ["gh", "workflow", "run", "enrichment.yml",
-                      "--repo", os.environ["GITHUB_REPOSITORY"], "--ref", "main"]
-              if signal_refresh:
-                  args += ["-f", "signal_refresh=true"]
-              if os.environ.get("RETRY_NOT_FOUND") == "true":
-                  args += ["-f", "retry_not_found=true"]
-              subprocess.run(args, check=True)
-              print("re-dispatched enrichment to continue")
-          PYEOF
+          COMMITTED: ${{ steps.commit.outputs.committed }}
+        run: python3 lib/enrichment_redispatch.py
 
       # The per-company research stage is pluggable: icp.profile_agent in
       # company-profile.yaml names it (stack -> stack-profile.yml,
       # org-context -> org-context-profile.yml). The selected workflow
       # self-guards, so a mismatch is a green no-op, never a wrong profile.
+      # Runs when the queue is finished, or when what is left cannot be enriched.
+      # Not after a failed research step: the critic scores a lead once, so leads
+      # handed on without evidence would fail for good. The next run researches them.
       - name: Trigger the selected profile agent
-        if: steps.gate.outputs.run == 'true' && steps.commit.outputs.committed == 'true' && steps.redispatch.outputs.remaining == '0'
+        if: steps.gate.outputs.run == 'true' && steps.redispatch.outputs.handoff == 'true' && (steps.commit.outputs.committed == 'true' || steps.redispatch.outputs.remaining != '0') && (steps.todo.outputs.count == '0' || steps.agent.outputs.outcome == 'success' || steps.agent.outputs.outcome == 'skipped')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -260,4 +255,12 @@ jobs:
           echo "icp.profile_agent=$PROFILE_AGENT -> ${PROFILE_AGENT}-profile.yml"
           gh workflow run "${PROFILE_AGENT}-profile.yml" \
             --repo ${{ github.repository }} \
-            --ref main
+            --ref "$GITHUB_REF_NAME"
+
+      # Lookups are committed even when research fails, but the run must not
+      # look healthy: a silent research failure hands leads on with no evidence.
+      - name: Fail the run if research failed
+        if: steps.gate.outputs.run == 'true' && steps.todo.outputs.count != '0' && steps.agent.outputs.outcome != 'success' && steps.agent.outputs.outcome != 'skipped'
+        run: |
+          echo "::error::the research agent step failed; lookups were committed, research was not. See the step log."
+          exit 1

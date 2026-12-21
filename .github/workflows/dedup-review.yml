@@ -30,6 +30,7 @@ permissions:
 jobs:
   dedup-review:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: write
       actions: write # chain into sequence-enrollment in find-and-draft mode
@@ -83,20 +84,23 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: python scripts/check_doc_version.py agents/qualifier-critic/CLAUDE.md
 
-      - name: Set up Claude Code
-        if: steps.gate.outputs.run == 'true'
-        run: npm install -g @anthropic-ai/claude-code@latest
-
       # Gate: score every enriched lead against the qualifier-critic rubric
       # (docs/03-commercial-revenue/rubrics/qualifier-critic.md).
+      # The critic reads scraped evidence, so it runs in the sandbox with file
+      # tools only: it can write verdicts and nothing else, and holds no CRM key.
       - name: Run qualifier-critic gate
         if: steps.gate.outputs.run == 'true'
+        uses: ./.github/actions/sandboxed-agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          claude -p "$(cat agents/qualifier-critic/CLAUDE.md)" \
-            --allowedTools "Bash,Read,Write" \
-            --max-turns 40
+        with:
+          prompt-file: agents/qualifier-critic/CLAUDE.md
+          task: "Begin now: score every unscored lead and write the verdict file. Do not list options or ask what to do."
+          allowed-tools: "Read,Write,Glob,Grep"
+          writable: |
+            leads/critic/
+          role: judge
+          max-turns: "60"
 
       - name: Commit critic verdicts
         if: steps.gate.outputs.run == 'true'
@@ -332,7 +336,7 @@ jobs:
         run: |
           gh workflow run sequence-enrollment.yml \
             --repo ${{ github.repository }} \
-            --ref main
+            --ref "$GITHUB_REF_NAME"
 
       - name: Note stopping point (find-leads mode)
         if: steps.gate.outputs.run == 'true' && steps.gate.outputs.drafts != 'true'

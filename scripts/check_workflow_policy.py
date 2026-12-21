@@ -46,17 +46,7 @@ FILE_PRINTERS = SAFE_COMMANDS - {"ls", "date"}
 WEB_TOOLS = {"WebSearch", "WebFetch"}
 _SCRIPT = re.compile(r"^python3 (lib|scripts)/[A-Za-z0-9_]+\.py$")
 DIRECT_CALL = "calls `claude` directly; use the sandboxed-agent action"
-PENDING: set[str] = {
-    "apify-ingest.yml",
-    "dedup-review.yml",
-    "enrichment.yml",
-    "event-ingest.yml",
-    "feedback-loop.yml",
-    "org-context-profile.yml",
-    "sequence-enrollment.yml",
-    "stack-profile.yml",
-    "weekly-crawl.yml",
-}
+PENDING: set[str] = set()  # every workflow is converted; a new direct call fails the check
 ROLES: set[str] | None = None  # set by main() from .claude-pins.json
 
 # `claude` as a command word, whatever flags follow. `claude --version` is not an agent run.
