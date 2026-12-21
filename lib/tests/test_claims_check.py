@@ -1,12 +1,15 @@
 """Tests for lib/claims_check.py. No network: the model client is a stub."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -70,27 +73,50 @@ class Check(unittest.TestCase):
         self.assertEqual((r["verdict"], r["votes"]), ("fail", ["fail", "pass", "fail"]))
         self.assertIn("<draft>\ncopy\n</draft>", self.client.sent[0]["messages"][0]["content"])
         self.assertIn("military-grade security", self.client.sent[0]["system"][1]["text"])
-        self.assertEqual(self.checker([PASS, fail("x" * 9), PASS]).check("copy")["verdict"], "pass")
+        self.assertEqual(self.checker([PASS, fail("military-grade security"), PASS]).check("copy")["verdict"], "pass")
 
-    def test_a_quoted_line_is_confirmed_against_the_file(self):
+    def test_a_conflict_must_quote_a_line_that_is_in_the_file(self):
         r = self.checker([fail("Military-grade security.")], votes=1).check("copy")
-        self.assertTrue(r["conflicts"][0]["cited"])
+        self.assertEqual((r["verdict"], r["conflicts"][0]["cited"]), ("fail", True))
         r = self.checker([fail("a line the file does not contain")], votes=1).check("copy")
-        self.assertFalse(r["conflicts"][0]["cited"])
-        self.assertIn("[line not found verbatim", C.format_result("d.md", r))
+        self.assertEqual((r["verdict"], r["conflicts"], len(r["uncited"])), ("pass", [], 1))
+        self.assertIn("not counted", C.format_result("d.md", r))
         self.assertTrue(C.is_cited("Queries return in under 50 ms | docs/perf.md", CLAIMS))
 
-    def test_errors_do_not_count_as_votes_and_all_errors_is_an_error(self):
-        r = self.checker([RuntimeError("boom"), PASS, PASS]).check("copy")
-        self.assertEqual(r["votes"], ["pass", "pass"])
+    def test_a_tie_fails_and_too_few_answers_is_an_error(self):
+        bad = fail("military-grade security")
+        r = self.checker([RuntimeError("boom"), bad, PASS]).check("copy")
+        self.assertEqual((r["verdict"], r["votes"]), ("fail", ["fail", "pass"]))
+        r = self.checker([RuntimeError("boom"), RuntimeError("boom"), PASS]).check("copy")
+        self.assertIn("only 1 of 3 votes", r["error"])
         self.assertIn("boom", self.checker([RuntimeError("boom")], votes=1).check("copy")["error"])
+
+    def test_votes_are_odd_and_at_least_one(self):
+        for raw, want in (("0", 1), ("2", 3), ("5", 5), ("x", 3)):
+            self.assertEqual(C.votes_from_env({"CLAIMS_CHECK_VOTES": raw}), want)
+        self.assertEqual(C.votes_from_env({}), 3)
+
+    def test_printed_text_cannot_issue_workflow_commands_or_close_a_fence(self):
+        fence = "`" * 3
+        r = {"verdict": "fail", "votes": ["fail"], "conflicts": [{
+            "sentence": "x\n::error::forged\n" + fence, "category": "uncleared", "section": "s", "line": "l",
+            "reason": "r"}]}
+        out = C.format_result("d.md", r)
+        self.assertNotIn("\n::", out)
+        self.assertNotIn("::error::", out)
+        self.assertNotIn(fence, out)
 
     def test_setup_note_means_not_ready(self):
         self.assertTrue(C.not_ready("> **SETUP NOTE:** fill this in"))
         self.assertFalse(C.not_ready(CLAIMS))
 
-    def test_frontmatter_is_not_checked(self):
-        self.assertEqual(C.strip_frontmatter("---\ntitle: x\n---\nbody\n"), "body\n")
+    def test_advisory_mode_reports_in_plain_text_and_never_fails(self):
+        buf = io.StringIO()
+        root = self.paths["claims"].parent
+        with mock.patch.object(C, "CLAIMS", self.paths["claims"]), mock.patch.object(C, "REPO_ROOT", root), \
+                mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": ""}), contextlib.redirect_stdout(buf):
+            self.assertEqual(C.main(["--advisory", "draft.md"]), 0)
+        self.assertEqual(buf.getvalue().strip(), "Claims check did not run: ANTHROPIC_API_KEY is not set.")
 
 
 if __name__ == "__main__":

@@ -118,13 +118,15 @@ jobs:
       # claims check (claims-check.yml) is also run here and its result goes in the PR body.
       - name: Check the draft against the vetted claims
         if: steps.agent.outputs.outcome == 'success'
+        continue-on-error: true # advisory here: it must never cost the draft its pull request
+        timeout-minutes: 8
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          mapfile -t DRAFTS < <(git status --porcelain --untracked-files=all -- docs/04-marketing/content-ops/drafts/faq | sed 's/^...//' | grep -E '\.mdx?$' | grep -v '/_' || true)
+          mapfile -d '' -t DRAFTS < <(git -c core.quotePath=false ls-files -z --others --modified --exclude-standard -- docs/04-marketing/content-ops/drafts/faq | grep -zE '\.mdx?$' | grep -zv '/_' || true)
           if [ "${#DRAFTS[@]}" -eq 0 ]; then exit 0; fi
           pip install --quiet anthropic
-          { echo '## Claims check'; echo; echo '```'; python3 lib/claims_check.py "${DRAFTS[@]}" || true; echo '```'; } > "$RUNNER_TEMP/claims.md"
+          { echo '## Claims check'; echo; echo '```'; python3 lib/claims_check.py --advisory "${DRAFTS[@]}"; echo '```'; } > "$RUNNER_TEMP/claims.md"
           cat "$RUNNER_TEMP/claims.md"
 
       - name: Open the pull request

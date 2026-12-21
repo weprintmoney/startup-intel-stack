@@ -62,8 +62,19 @@ def pinned_model() -> str:
     return json.loads((REPO_ROOT / ".claude-pins.json").read_text())["models"]["judge"]
 
 
-def strip_frontmatter(text: str) -> str:
-    return re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)
+def clean(text: str) -> str:
+    """One line, safe to print in a job log and inside a fenced block: draft text can come from the web."""
+    text = re.sub(r"\s+", " ", str(text)).strip()
+    return text.replace("::", ": :").replace("`" * 3, "'" * 3)
+
+
+def votes_from_env(env=os.environ) -> int:
+    """An odd number of votes, at least 1, so there is always a majority."""
+    try:
+        n = max(1, int(env.get("CLAIMS_CHECK_VOTES", "3")))
+    except ValueError:
+        n = 3
+    return n if n % 2 else n + 1
 
 
 def norm(text: str) -> str:
@@ -113,8 +124,15 @@ class Checker:
 
     def once(self, text: str, today: str) -> dict:
         out = call_model(self.client, self.model, self.system, f"<today>{today}</today>\n<draft>\n{text}\n</draft>")
+        if "error" in out:
+            return out
         for c in out.get("conflicts", []):
             c["cited"] = is_cited(c.get("line", ""), self.claims_text)
+        # A conflict must quote a line that is really in the file. One that does not is set aside
+        # and shown, but does not count: a run left with no cited conflict is a pass.
+        out["uncited"] = [c for c in out.get("conflicts", []) if not c["cited"]]
+        out["conflicts"] = [c for c in out.get("conflicts", []) if c["cited"]]
+        out["verdict"] = "fail" if out["conflicts"] else "pass"
         return out
 
     def check(self, text: str, today: str | None = None) -> dict:
@@ -122,59 +140,73 @@ class Checker:
         today = today or dt.date.today().isoformat()
         runs = [self.once(text, today) for _ in range(self.votes)]
         ok = [r for r in runs if "error" not in r]
-        if not ok:
-            return {"error": runs[0]["error"]}
+        # A verdict needs a majority of the votes asked for, not of the ones that happened to answer.
+        if len(ok) * 2 <= self.votes:
+            failed = next(r["error"] for r in runs if "error" in r)
+            return {"error": f"only {len(ok)} of {self.votes} votes answered ({failed})"}
         fails = [r for r in ok if r["verdict"] == "fail"]
-        verdict = "fail" if len(fails) * 2 > len(ok) else "pass"
+        verdict = "fail" if len(fails) * 2 >= len(ok) else "pass"  # a tie is a fail
+        uncited = [c for r in ok for c in r.get("uncited", [])][:5]
         return {"verdict": verdict, "conflicts": fails[0]["conflicts"] if verdict == "fail" else [],
-                "votes": [r["verdict"] for r in ok]}
+                "uncited": uncited, "votes": [r["verdict"] for r in ok]}
 
 
 def format_result(name: str, r: dict) -> str:
     if "error" in r:
-        return f"ERROR {name}: {r['error']}"
+        return f"ERROR {name}: {clean(r['error'])}"
     lines = [f"{'FAIL' if r['verdict'] == 'fail' else 'ok'}  {name}  (votes {'/'.join(r['votes'])})"]
     for c in r["conflicts"]:
-        missing = "" if c.get("cited") else "  [line not found verbatim in claims-vetted.md]"
-        lines.append(f"  {c['category']}: \"{c['sentence']}\"")
-        lines.append(f"     conflicts with claims-vetted § {c['section']}: \"{c['line']}\"{missing}")
-        lines.append(f"     fix: {c['reason']}")
+        lines.append(f"  {c['category']}: \"{clean(c['sentence'])}\"")
+        lines.append(f"     conflicts with claims-vetted § {clean(c['section'])}: \"{clean(c['line'])}\"")
+        lines.append(f"     fix: {clean(c['reason'])}")
+    for c in r.get("uncited", []):
+        lines.append(f"  not counted (the quoted line is not in claims-vetted.md): \"{clean(c['sentence'])}\"")
     return "\n".join(lines)
 
 
 def changed_drafts(since: str, root: Path = REPO_ROOT) -> list[str]:
-    out = subprocess.run(["git", "diff", "--name-only", "--diff-filter=AM", f"{since}...HEAD", "--", DRAFTS],
+    # --no-renames: a moved-and-edited draft shows as an add. -z with quotePath off: names arrive as written.
+    out = subprocess.run(["git", "-c", "core.quotePath=false", "diff", "--name-only", "-z", "--no-renames",
+                          "--diff-filter=AM", f"{since}...HEAD", "--", DRAFTS],
                          capture_output=True, text=True, cwd=root, check=True).stdout
-    return [p for p in out.splitlines() if p.endswith((".md", ".mdx")) and not Path(p).name.startswith("_")]
+    return [p for p in out.split("\0") if p.endswith((".md", ".mdx")) and not Path(p).name.startswith("_")]
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*")
     ap.add_argument("--changed-since")
+    ap.add_argument("--advisory", action="store_true",
+                    help="report only: plain text for a pull request body, exit 0 whatever the result")
     a = ap.parse_args(argv)
     files = list(a.files) + (changed_drafts(a.changed_since) if a.changed_since else [])
     if not files:
         print("claims-check: nothing to check.")
         return 0
+
+    def stop(reason: str, code: int) -> int:
+        print(f"Claims check did not run: {reason}" if a.advisory else f"::error::claims check did not run: {reason}")
+        return 0 if a.advisory else code
+
     if not_ready(CLAIMS.read_text()):
-        print(f"::error::{CLAIMS.relative_to(REPO_ROOT)} still carries its SETUP NOTE: no claim has been vetted, "
-              "so these drafts cannot be checked. Add vetted claims and delete the note.")
-        return 1
+        return stop(f"{CLAIMS.relative_to(REPO_ROOT)} still carries its SETUP NOTE, so no claim has been vetted. "
+                    "Add vetted claims and delete the note.", 1)
     if not os.environ.get("ANTHROPIC_API_KEY"):
+        if a.advisory:
+            return stop("ANTHROPIC_API_KEY is not set.", 0)
         print("::warning::ANTHROPIC_API_KEY not set — the claims check did NOT run on these drafts.")
         return 0
     import anthropic
 
-    votes = int(os.environ.get("CLAIMS_CHECK_VOTES", "3"))
-    checker = Checker(anthropic.Anthropic(max_retries=4), pinned_model(), votes)
+    checker = Checker(anthropic.Anthropic(max_retries=2, timeout=120), pinned_model(), votes_from_env())
     failed = 0
     for f in files:
         path = Path(f) if Path(f).is_absolute() else REPO_ROOT / f
-        r = checker.check(strip_frontmatter(path.read_text()))
+        # The whole file goes to the model, frontmatter included: title and description are published too.
+        r = checker.check(path.read_text())
         print(format_result(f, r))
         failed += "error" in r or r["verdict"] == "fail"
-    return 1 if failed else 0
+    return 0 if a.advisory else (1 if failed else 0)
 
 
 if __name__ == "__main__":
