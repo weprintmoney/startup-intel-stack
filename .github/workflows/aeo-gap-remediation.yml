@@ -81,37 +81,80 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Draft FAQ remediation
+      # The token stays in these steps. The agent gets the issue as a file.
+      - name: Fetch the issue and check the claims are vetted
+        id: issue
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ matrix.issue }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "ANTHROPIC_API_KEY not set — skipping"; exit 0; fi
-          npm install -g @anthropic-ai/claude-code
-          claude -p "Remediate the AEO gap in issue #$ISSUE_NUMBER of this repo.
-          1. Read the issue (gh issue view $ISSUE_NUMBER) — it names the exact query
-             phrasing that answer engines failed on.
-          2. Read company-profile.yaml, docs/04-marketing/content-ops/CLAUDE.md, and
-             the reference docs it lists (claims-vetted.md, format-rules.md,
-             frontmatter-schemas.md, taxonomy.md). HARD STOP: if
-             docs/04-marketing/content-ops/claims-vetted.md still carries its SETUP NOTE (unreviewed) or
-             has no vetted claims, comment that on the issue and exit — do not draft
-             content with unvetted claims.
-          3. Draft a FAQ/KB entry whose title mirrors the missed query verbatim and
-             whose first sentence answers it directly. Follow format-rules.md; use
-             only claims from claims-vetted.md; 300-600 words; standard frontmatter
-             plus draft: true.
-          4. Write it to docs/04-marketing/content-ops/drafts/faq/<kebab-slug>.md.
-          5. git config user.name 'gtm-agent'; git config user.email
-             'agent@users.noreply.github.com'; branch aeo-remediation/issue-$ISSUE_NUMBER;
-             commit with the trailers 'Agent: ci' and
-             'Triggered-By: aeo-gap-remediation.yml'; push; open a PR titled
-             'aeo: FAQ draft for gap #$ISSUE_NUMBER' whose body links the issue with
-             'Closes #$ISSUE_NUMBER'.
-          6. Comment on the issue: 'AEO gap remediation draft opened as a PR.' with
-             the PR link." \
-          --allowedTools "Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch"
+          CLAIMS=docs/04-marketing/content-ops/claims-vetted.md
+          if [ ! -s "$CLAIMS" ] || grep -q "SETUP NOTE" "$CLAIMS"; then
+            gh issue comment "$ISSUE_NUMBER" -R "$GITHUB_REPOSITORY" \
+              --body "No draft was written: \`$CLAIMS\` has not been reviewed yet. Add vetted claims and remove its setup note, then re-run."
+            echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          mkdir -p .agent-in
+          gh issue view "$ISSUE_NUMBER" -R "$GITHUB_REPOSITORY" --json title,body \
+            -q '"# " + .title + "\n\n" + .body' > .agent-in/issue.md
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Draft FAQ remediation
+        id: agent
+        if: steps.issue.outputs.ready == 'true'
+        uses: ./.github/actions/sandboxed-agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          prompt-file: agents/aeo-gap-remediation/CLAUDE.md
+          allowed-tools: "Read,Write,Glob,Grep"
+          writable: |
+            docs/04-marketing/content-ops/drafts/faq/
+            .agent-out/
+          role: worker
+          max-turns: "40"
+
+      # A pull request opened with the workflow token does not start other workflows, so the
+      # claims check (claims-check.yml) is also run here and its result goes in the PR body.
+      - name: Check the draft against the vetted claims
+        if: steps.agent.outputs.outcome == 'success'
+        continue-on-error: true # advisory here: it must never cost the draft its pull request
+        timeout-minutes: 8
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          mapfile -d '' -t DRAFTS < <(git -c core.quotePath=false ls-files -z --others --modified --exclude-standard -- docs/04-marketing/content-ops/drafts/faq | grep -zE '\.mdx?$' | grep -zv '/_' || true)
+          if [ "${#DRAFTS[@]}" -eq 0 ]; then exit 0; fi
+          pip install --quiet anthropic
+          { echo '## Claims check'; echo; echo '```'; python3 lib/claims_check.py --advisory "${DRAFTS[@]}"; echo '```'; } > "$RUNNER_TEMP/claims.md"
+          cat "$RUNNER_TEMP/claims.md"
+
+      - name: Open the pull request
+        id: pr
+        if: steps.agent.outputs.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ matrix.issue }}
+        run: |
+          python3 lib/agent_outbox.py pr --branch "aeo-remediation/issue-$ISSUE_NUMBER" \
+            --default-title "aeo: FAQ draft for gap #$ISSUE_NUMBER" --title-file /dev/null \
+            --body-suffix "Closes #$ISSUE_NUMBER
+          $(cat "$RUNNER_TEMP/claims.md" 2>/dev/null || true)" \
+            --add "docs/04-marketing/content-ops/drafts/faq/*.md" \
+            --instructions agents/aeo-gap-remediation/CLAUDE.md --model "$(jq -r '.models.worker // ""' .claude-pins.json)"
+
+      - name: Tell the issue
+        if: steps.agent.outputs.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ matrix.issue }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+        run: |
+          if [ -n "$PR_URL" ]; then
+            gh issue comment "$ISSUE_NUMBER" -R "$GITHUB_REPOSITORY" --body "AEO gap remediation draft opened as a PR. $PR_URL"
+          else
+            python3 lib/agent_outbox.py comment --issue "$ISSUE_NUMBER"
+          fi
 
       - name: Notify on failure
         if: failure()

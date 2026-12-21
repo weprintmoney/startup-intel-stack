@@ -39,37 +39,22 @@ jobs:
           echo "run=true" >> "$GITHUB_OUTPUT"
 
       - name: Regenerate health map
+        id: agent
         if: steps.gate.outputs.run == 'true'
+        uses: ./.github/actions/sandboxed-agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "ANTHROPIC_API_KEY not set — skipping"; exit 0; fi
-          npm install -g @anthropic-ai/claude-code
-          claude -p "Regenerate docs/04-marketing/health-map.md.
-          1. Read the segment list from docs/04-marketing/content-ops/reference/taxonomy.md
-             (vertical/segment beat) and icp.verticals in company-profile.yaml.
-             Content types: tutorial, explainer, comparison, case-study, reactive.
-          2. Inventory existing coverage: everything under
-             docs/04-marketing/content-ops/drafts/ (queue, faq, and the topic history
-             table in drafts/_topic-history.md if present), plus published pieces at
-             the channels.blog_path from company-profile.yaml if set.
-          3. Write the matrix: rows = segments, columns = content types; each cell
-             covered / in-flight / gap. Below it, a ranked '## Gap priorities' list —
-             highest-value segment gaps first.
-          4. Use standard frontmatter, status 'approved' (it's generated), and refresh
-             last_reviewed.
-          Do not commit — the workflow commits." \
-          --allowedTools "Read,Write,Edit,Glob,Grep,Bash(date:*)"
+        with:
+          prompt-file: agents/health-map/CLAUDE.md
+          allowed-tools: "Read,Write,Edit,Glob,Grep"
+          writable: |
+            docs/04-marketing/health-map.md
+          role: worker
+          max-turns: "40"
 
-      - name: Commit updated health map
-        if: steps.gate.outputs.run == 'true'
+      - name: Commit results
+        if: steps.agent.outputs.outcome == 'success'
         run: |
-          git config user.name "gtm-agent"
-          git config user.email "agent@users.noreply.github.com"
-          git add docs/04-marketing/health-map.md
-          git diff --cached --quiet && exit 0
-          git commit -m "content-ops: refresh topic-cluster health map $(date +%F)
-
-          Agent: ci
-          Triggered-By: health-map.yml"
-          git pull --rebase origin main && git push
+          python3 lib/agent_outbox.py push --commit-message "content-ops: refresh topic-cluster health map $(date -u +%F)" \
+            --add "docs/04-marketing/health-map.md" \
+            --instructions agents/health-map/CLAUDE.md --model "$(jq -r '.models.worker // ""' .claude-pins.json)"

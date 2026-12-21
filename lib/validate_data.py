@@ -37,6 +37,7 @@ SINGLE_FILE_DIRS = {
     "sends/linkedin": "send-touch",
     "sends/rejected": "send-touch",
     "sends/format-test-queue": "send-touch-format-test",
+    "docs/04-marketing/aeo": "aeo-results",  # the only JSON there: lib/aeo_score.py's dated results
 }
 
 

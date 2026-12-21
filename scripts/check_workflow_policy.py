@@ -16,6 +16,8 @@ or leak a key. This check fails a PR that reopens any of those doors:
      so a page cannot talk it into sending out lead data it never needed.
   5. Its env carries no secret beyond the model key and the search key.
   6. Its job has a timeout.
+  7. It names a `role` from .claude-pins.json (or a `model`), so the model an
+     agent runs on is a reviewed choice and not whatever the CLI defaults to.
 
 PENDING lists workflows that still call `claude` directly. Only that finding is
 excused for them; a sandboxed step in a pending file is held to every rule. An
@@ -26,6 +28,7 @@ Run: python scripts/check_workflow_policy.py [repo-root]
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -43,22 +46,8 @@ FILE_PRINTERS = SAFE_COMMANDS - {"ls", "date"}
 WEB_TOOLS = {"WebSearch", "WebFetch"}
 _SCRIPT = re.compile(r"^python3 (lib|scripts)/[A-Za-z0-9_]+\.py$")
 DIRECT_CALL = "calls `claude` directly; use the sandboxed-agent action"
-PENDING: set[str] = {
-    "aeo-gap-remediation.yml",
-    "aeo-monitoring.yml",
-    "analyst-signals.yml",
-    "blog-auto-draft.yml",
-    "competitor-refresh.yml",
-    "conference-tracker.yml",
-    "cve-monitor.yml",
-    "health-map.yml",
-    "pr-comment-resolver.yml",
-    "product-market-updates.yml",
-    "regulatory-monitor.yml",
-    "weekly-competitive-signals.yml",
-    "weekly-digest.yml",
-    "weekly-engineering-signals.yml",
-}
+PENDING: set[str] = set()  # every workflow is converted; a new direct call fails the check
+ROLES: set[str] | None = None  # set by main() from .claude-pins.json
 
 # `claude` as a command word, whatever flags follow. `claude --version` is not an agent run.
 _CLAUDE_CALL = re.compile(r"(?:^|[\s;&|(`])claude(?=\s)(?!\s+--version\b)", re.M)
@@ -98,6 +87,14 @@ def sandbox_problems(step: dict, job: dict) -> list[str]:
         out.append(f"passes secrets the agent must not hold: {', '.join(extra)}")
     if "timeout-minutes" not in job:
         out.append("job has no timeout-minutes")
+    role, model = str(with_.get("role", "")).strip(), str(with_.get("model", "")).strip()
+    if not role and not model:
+        out.append("names no `role` (or `model`); the CLI default changes without notice")
+    elif role and not model and ROLES is not None and role not in ROLES:
+        out.append(f"role `{role}` is not under `models` in .claude-pins.json")
+    unset = sorted(set(str(with_.get("pass-env", "")).split()) - set(step.get("env") or {}))
+    if unset:
+        out.append(f"pass-env names variables the step's own env does not set: {', '.join(unset)}")
     return out
 
 
@@ -135,8 +132,18 @@ def other_callers(repo: Path) -> list[str]:
     return out
 
 
+def load_roles(repo: Path) -> set[str] | None:
+    """Role names in .claude-pins.json, or None when the file can't be read (then only presence is checked)."""
+    try:
+        return set((json.loads((repo / ".claude-pins.json").read_text()).get("models") or {}))
+    except (OSError, ValueError):
+        return None
+
+
 def main(argv: list[str]) -> int:
+    global ROLES
     repo = Path(argv[1]) if len(argv) > 1 else Path(".")
+    ROLES = load_roles(repo)
     errors = other_callers(repo)
     seen_pending = set()
     for path in sorted((repo / ".github/workflows").glob("*.y*ml")):

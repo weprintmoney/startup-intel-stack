@@ -38,35 +38,32 @@ jobs:
           # signals run in every mode; no skip
 
       - name: Run conference tracker agent
+        id: agent
+        uses: ./.github/actions/sandboxed-agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          prompt-file: agents/conference-tracker/CLAUDE.md
+          allowed-tools: "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch"
+          readable: |
+            company-profile.yaml
+            docs/01-market-intelligence/
+          writable: |
+            docs/01-market-intelligence/conference-tracker.md
+            .agent-out/
+          role: worker
+          max-turns: "60"
+
+      - name: Open the pull request
+        id: pr
+        if: steps.agent.outputs.outcome == 'success'
+        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "ANTHROPIC_API_KEY not set — skipping"; exit 0; fi
-          npm install -g @anthropic-ai/claude-code
-          claude -p "Run this week's conference & events tracker.
-          1. Read docs/01-market-intelligence/conference-tracker.md, and also
-             docs/01-market-intelligence/event-candidates.md if it exists (written by
-             the apify-ingest agent) — propose any candidate there that is not yet
-             tracked. If the tracker does not exist, bootstrap it: read company-profile.yaml (icp.verticals,
-             one_liner) and propose 8-12 conferences/events our buyers and community
-             attend, as a table with columns: event, date, location, CFP deadline,
-             why we care, competitor presence, status. Mark the file as a proposed
-             seed list for the founder to edit.
-          2. For each tracked event, check its site for: CFP open/deadline changes,
-             newly published agenda or speaker lists, and recaps if the event just
-             ran. Flag any tracked competitor speaking or sponsoring.
-          3. Any CFP deadline within 6 weeks gets a prominent '## CFP deadlines'
-             section at the top with a one-paragraph suggested abstract angle drawn
-             from our positioning docs (docs/01-market-intelligence/).
-          4. Update the tracker doc (refresh last_reviewed); git config user.name
-             'gtm-agent'; git config user.email 'agent@users.noreply.github.com';
-             branch conference-tracker/$(date +%F); commit with the trailers
-             'Agent: ci' and 'Triggered-By: conference-tracker.yml'; push; open a PR
-             titled 'conference tracker: $(date +%F)' — always open the PR, this is a
-             standing weekly update even on quiet weeks; mention imminent CFP
-             deadlines in the title if any." \
-          --allowedTools "Bash,Read,Write,Edit,Glob,Grep,WebFetch,WebSearch"
+          python3 lib/agent_outbox.py pr --branch "conference-tracker/$(date -u +%F)" \
+            --default-title "conference tracker: $(date -u +%F)" \
+            --add "docs/01-market-intelligence/conference-tracker.md" \
+            --instructions agents/conference-tracker/CLAUDE.md --model "$(jq -r '.models.worker // ""' .claude-pins.json)"
 
       - name: Notify on failure
         if: failure()

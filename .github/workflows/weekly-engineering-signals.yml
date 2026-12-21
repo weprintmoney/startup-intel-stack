@@ -36,38 +36,36 @@ jobs:
           # engineering signals run in every mode; no skip
 
       - name: Run engineering signals agent
+        id: agent
+        uses: ./.github/actions/sandboxed-agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          EXA_API_KEY: ${{ secrets.EXA_API_KEY || secrets.EXA_AI_API }} # optional; agent degrades to web search if absent
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY || secrets.EXA_AI_API }} # optional; the agent falls back to web search
+        with:
+          prompt-file: agents/engineering-signals/CLAUDE.md
+          allowed-tools: "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,Bash(python3 lib/exa_search.py:*)"
+          readable: |
+            company-profile.yaml
+            docs/05-product/
+            lib/exa_search.py
+          writable: |
+            docs/01-market-intelligence/signals/
+            .agent-out/
+          pass-env: EXA_API_KEY
+          pip-packages: exa-py==2.14.0
+          role: worker
+          max-turns: "80"
+
+      - name: Open the pull request
+        id: pr
+        if: steps.agent.outputs.outcome == 'success'
+        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "ANTHROPIC_API_KEY not set — skipping"; exit 0; fi
-          npm install -g @anthropic-ai/claude-code
-          claude -p "Produce this week's engineering signals.
-          1. Read company-profile.yaml (competitors, one_liner, icp.verticals) and
-             docs/05-product/ for what our own product does, so you can judge relevance.
-          2. For the last 7 days, scan: each competitor's engineering blog and
-             changelog; their main open-source repos' release cadence (gh api /
-             WebFetch); arXiv for papers in our technical category; Hacker News
-             threads discussing our category or competitors. Use the Exa API via curl
-             when EXA_API_KEY is set; otherwise use WebSearch and note reduced coverage.
-          3. Flag: architecture changes, new technical capabilities, performance
-             claims, notable hires/job postings signaling direction, and community
-             criticism that maps to our differentiation. Ground every item in a linked
-             primary source placed inline next to the claim.
-          4. No file = no signal: if nothing material, exit cleanly without writing,
-             committing, or opening a PR.
-          5. Otherwise write
-             docs/01-market-intelligence/signals/$(date +%F)-engineering-signals.md
-             with standard frontmatter, a '## Summary' up top, then per-competitor and
-             per-source sections. Flag anything that invalidates our differentiators
-             under '## Positioning impact'.
-          6. git config user.name 'gtm-agent'; git config user.email
-             'agent@users.noreply.github.com'; branch engineering-signals/$(date +%F);
-             commit with the trailers 'Agent: ci' and
-             'Triggered-By: weekly-engineering-signals.yml'; push; open a PR titled
-             'weekly engineering signals: $(date +%F)'." \
-          --allowedTools "Bash,Read,Write,Edit,Glob,Grep,WebFetch,WebSearch"
+          python3 lib/agent_outbox.py pr --branch "engineering-signals/$(date -u +%F)" \
+            --default-title "weekly engineering signals: $(date -u +%F)" \
+            --add "docs/01-market-intelligence/signals/*-engineering-signals.md" \
+            --instructions agents/engineering-signals/CLAUDE.md --model "$(jq -r '.models.worker // ""' .claude-pins.json)"
 
       - name: Notify on failure
         if: failure()

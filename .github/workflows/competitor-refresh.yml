@@ -34,30 +34,33 @@ jobs:
           echo "run=true" >> "$GITHUB_OUTPUT"
 
       - name: Run competitor refresh agent
+        id: agent
         if: steps.gate.outputs.run == 'true'
+        uses: ./.github/actions/sandboxed-agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          prompt-file: agents/competitor-refresh/CLAUDE.md
+          allowed-tools: "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch"
+          readable: |
+            company-profile.yaml
+            docs/01-market-intelligence/competitive-landscape.md
+          writable: |
+            docs/01-market-intelligence/competitive-landscape.md
+            .agent-out/
+          role: worker
+          max-turns: "60"
+
+      - name: Open the pull request
+        id: pr
+        if: steps.agent.outputs.outcome == 'success'
+        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "ANTHROPIC_API_KEY not set — skipping"; exit 0; fi
-          npm install -g @anthropic-ai/claude-code
-          claude -p "Read company-profile.yaml (the 'competitors:' list) and
-          docs/01-market-intelligence/competitive-landscape.md.
-          For each competitor, fetch their pricing page, changelog/blog, and
-          security/trust page. Diff what you find against the current landscape doc.
-          Update the doc with VERIFIED changes only — every changed line cites the
-          competitor's own primary source inline with the access date, phrased as
-          'as of $(date +%F), [Competitor] [claim] per [their docs]'. If you cannot
-          cite it from their own source, do not write it. Refresh the doc's
-          last_reviewed frontmatter. If a change materially affects our positioning
-          or comparison angle, flag it at the top of the PR body under
-          '## Positioning impact'.
-          Then: git config user.name 'gtm-agent'; git config user.email
-          'agent@users.noreply.github.com'; create branch
-          competitor-refresh/$(date +%Y-%m); commit with the trailers
-          'Agent: ci' and 'Triggered-By: competitor-refresh.yml'; push and open a PR.
-          If nothing changed, exit cleanly without committing or opening a PR." \
-          --allowedTools "Bash,Read,Write,Edit,Glob,Grep,WebFetch,WebSearch"
+          python3 lib/agent_outbox.py pr --branch "competitor-refresh/$(date -u +%Y-%m)" \
+            --default-title "competitor refresh: $(date -u +%F)" \
+            --add "docs/01-market-intelligence/competitive-landscape.md" \
+            --instructions agents/competitor-refresh/CLAUDE.md --model "$(jq -r '.models.worker // ""' .claude-pins.json)"
 
       - name: Notify on failure
         if: failure()

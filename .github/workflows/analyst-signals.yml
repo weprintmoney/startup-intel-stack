@@ -38,41 +38,32 @@ jobs:
           # signals run in every mode; no skip
 
       - name: Run analyst signals agent
+        id: agent
+        uses: ./.github/actions/sandboxed-agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          prompt-file: agents/analyst-signals/CLAUDE.md
+          allowed-tools: "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch"
+          readable: |
+            company-profile.yaml
+            docs/01-market-intelligence/positioning.md
+          writable: |
+            docs/01-market-intelligence/signals/
+            .agent-out/
+          role: worker
+          max-turns: "60"
+
+      - name: Open the pull request
+        id: pr
+        if: steps.agent.outputs.outcome == 'success'
+        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "ANTHROPIC_API_KEY not set — skipping"; exit 0; fi
-          npm install -g @anthropic-ai/claude-code
-          claude -p "Run this week's analyst & influencer narrative sweep. You are
-          looking at the MARKET NARRATIVE, not individual competitor moves.
-          1. Read company-profile.yaml (one_liner, icp, competitors) and
-             docs/01-market-intelligence/positioning.md to know our category and
-             current messaging language.
-          2. Analyst sweep (last 7 days): search Gartner, Forrester, and IDC sites
-             and newsrooms for items naming our market category. Flag category
-             (re)framings, new buyer definitions, and any tracked competitor named a
-             leader/challenger. Never paraphrase gated reports you could not access —
-             flag as 'gated, could not verify' with the headline only.
-          3. Influencer sweep (last 7 days): search X/LinkedIn/blogs for high-
-             engagement posts about our category. Flag new terminology for the
-             problem we solve, criticism of incumbents that maps to our
-             differentiation, and developer asks that match what we do. Only include
-             posts with meaningful engagement — note the count as signal strength.
-          4. Conference-theme sweep: newly published keynote abstracts or agendas in
-             our category from the major events in our space.
-          5. End with '## New terminology to track' and a '## Positioning update
-             trigger?' yes/no — if yes, say what changed and route to the positioning
-             owner for review.
-          6. No file = no signal: if nothing material, exit cleanly without writing.
-          7. Otherwise write
-             docs/01-market-intelligence/signals/$(date +%F)-analyst-signals.md with
-             standard frontmatter and inline citations; git config user.name
-             'gtm-agent'; git config user.email 'agent@users.noreply.github.com';
-             branch analyst-signals/$(date +%F); commit with the trailers 'Agent: ci'
-             and 'Triggered-By: analyst-signals.yml'; push; open a PR titled
-             'analyst signals: $(date +%F)'." \
-          --allowedTools "Bash,Read,Write,Edit,Glob,Grep,WebFetch,WebSearch"
+          python3 lib/agent_outbox.py pr --branch "analyst-signals/$(date -u +%F)" \
+            --default-title "analyst signals: $(date -u +%F)" \
+            --add "docs/01-market-intelligence/signals/*-analyst-signals.md" \
+            --instructions agents/analyst-signals/CLAUDE.md --model "$(jq -r '.models.worker // ""' .claude-pins.json)"
 
       - name: Notify on failure
         if: failure()
