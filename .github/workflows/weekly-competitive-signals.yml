@@ -14,6 +14,7 @@ permissions:
 jobs:
   signals:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -25,28 +26,29 @@ jobs:
           # competitive signals run in every mode; agents above the mode exit here instead
 
       - name: Run signals agent
+        id: agent
+        uses: ./.github/actions/sandboxed-agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          EXA_API_KEY: ${{ secrets.EXA_API_KEY || secrets.EXA_AI_API }} # optional; either secret name; agent degrades to web search if absent
-        run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "ANTHROPIC_API_KEY not set — skipping"; exit 0; fi
-          npm install -g @anthropic-ai/claude-code
-          claude -p "Read company-profile.yaml and docs/01-market-intelligence/competitive-landscape.md.
-          For each competitor in the config, research the last 7 days: launches, pricing changes,
-          funding, hiring signals, notable content. Ground every item in a linked source.
-          Write findings to docs/01-market-intelligence/signals/$(date +%F)-competitive-signals.md
-          with standard frontmatter. If a finding invalidates something in our positioning or
-          competitive-landscape docs, flag it at the top under '## Positioning impact'." \
-          --allowedTools "Read,Write,WebSearch,WebFetch,Bash(date:*)"
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY || secrets.EXA_AI_API }} # optional; the agent falls back to web search
+        with:
+          prompt-file: agents/competitive-signals/CLAUDE.md
+          allowed-tools: "Read,Write,WebSearch,WebFetch,Bash(python3 lib/exa_search.py:*)"
+          readable: |
+            company-profile.yaml
+            docs/01-market-intelligence/competitive-landscape.md
+            docs/01-market-intelligence/positioning.md
+            lib/exa_search.py
+          writable: |
+            docs/01-market-intelligence/signals/
+          pass-env: EXA_API_KEY
+          pip-packages: exa-py==2.14.0
+          role: worker
+          max-turns: "60"
 
       - name: Commit results
+        if: steps.agent.outputs.outcome == 'success'
         run: |
-          git config user.name "gtm-agent"
-          git config user.email "agent@users.noreply.github.com"
-          git add docs/01-market-intelligence/signals/
-          git diff --cached --quiet && exit 0
-          git commit -m "Weekly competitive signals $(date +%F)
-
-          Agent: ci
-          Triggered-By: weekly-competitive-signals.yml"
-          git pull --rebase origin main && git push
+          python3 lib/agent_outbox.py push --commit-message "Weekly competitive signals $(date -u +%F)" \
+            --add "docs/01-market-intelligence/signals/*-competitive-signals.md" \
+            --instructions agents/competitive-signals/CLAUDE.md --model "$(jq -r '.models.worker // ""' .claude-pins.json)"

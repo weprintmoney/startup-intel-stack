@@ -39,43 +39,68 @@ jobs:
           # content ops run in every mode; no skip
           echo "run=true" >> "$GITHUB_OUTPUT"
 
-      - name: Draft blog post
+      - name: Hand the agent the requested idea
         if: steps.gate.outputs.run == 'true'
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IDEA_OVERRIDE: ${{ github.event.inputs.idea_override || '' }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "ANTHROPIC_API_KEY not set — skipping"; exit 0; fi
-          npm install -g @anthropic-ai/claude-code
-          claude -p "Run the content generation runbook at
-          docs/04-marketing/content-ops/CLAUDE.md to produce ONE blog draft.
-          If the env var IDEA_OVERRIDE is non-empty, draft that idea; otherwise pick
-          the top undrafted idea from
-          docs/04-marketing/content-ops/drafts/_blog-ideas-backlog.md.
-          Respect every hard stop in the runbook (especially: halt if
-          docs/04-marketing/content-ops/claims-vetted.md is unreviewed or empty).
-          Write the draft to docs/04-marketing/content-ops/drafts/queue/<slug>.md.
-          Then: git config user.name 'gtm-agent'; git config user.email
-          'agent@users.noreply.github.com'; branch blog-draft/$(date +%F)-<slug>;
-          commit with the trailers 'Agent: ci' and 'Triggered-By: blog-auto-draft.yml';
-          push; open a PR titled 'blog-draft: $(date +%F) <title>' using the PR body
-          template from the runbook (claims to verify listed at the top)." \
-          --allowedTools "Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch"
+          mkdir -p .agent-in
+          printf '%s\n' "$IDEA_OVERRIDE" > .agent-in/idea.txt
+
+      - name: Draft blog post
+        id: agent
+        if: steps.gate.outputs.run == 'true'
+        uses: ./.github/actions/sandboxed-agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          prompt-file: agents/blog-draft/CLAUDE.md
+          allowed-tools: "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch"
+          readable: |
+            company-profile.yaml
+            docs/01-market-intelligence/
+            docs/02-brand/
+            docs/04-marketing/
+            docs/05-product/
+            .agent-in/idea.txt
+          writable: |
+            docs/04-marketing/content-ops/drafts/queue/
+            docs/04-marketing/content-ops/drafts/_topic-history.md
+            .agent-out/
+          role: lead
+          max-turns: "80"
+
+      - name: Open the pull request
+        id: pr
+        if: steps.agent.outputs.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # The branch is named for the draft the agent added; no new draft means a hard stop.
+          QUEUE=docs/04-marketing/content-ops/drafts/queue
+          FILE=$(git status --porcelain --untracked-files=all -- "$QUEUE" | sed 's/^...//' | grep -E '\.mdx?$' | head -1)
+          if [ -z "$FILE" ]; then
+            echo "::notice::no draft was written; see .agent-out/pr-body.md in the agent's output for the hard stop it hit"
+            echo "opened=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Branch names take a narrow character set; the file keeps the name the agent gave it.
+          SLUG=$(basename "$FILE" | sed -E 's/\.mdx?$//' | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-' | sed -E 's/-+/-/g; s/^-|-$//g')
+          python3 lib/agent_outbox.py pr --branch "blog-draft/$(date -u +%F)-$SLUG" \
+            --default-title "$SLUG" --title-prefix "blog-draft: $(date -u +%F)" \
+            --add "$FILE" \
+            --add "docs/04-marketing/content-ops/drafts/_topic-history.md" \
+            --instructions agents/blog-draft/CLAUDE.md --model "$(jq -r '.models.lead // ""' .claude-pins.json)"
 
       - name: Notify draft ready
-        if: steps.gate.outputs.run == 'true' && success()
+        if: steps.pr.outputs.opened == 'true'
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ steps.pr.outputs.url }}
         continue-on-error: true
         run: |
           if [ -z "$SLACK_WEBHOOK_URL" ]; then echo "SLACK_WEBHOOK_URL not set — skipping"; exit 0; fi
-          PR_URL=$(gh pr list --search "blog-draft: $(date +%F)" \
-            --repo "${{ github.repository }}" --json url --jq '.[0].url' 2>/dev/null || echo "")
-          [ -z "$PR_URL" ] && exit 0
           curl -sS -X POST "$SLACK_WEBHOOK_URL" -H 'Content-type: application/json' \
-            -d "{\"text\":\"Blog draft ready for review: $PR_URL\"}"
+            -d "$(jq -n --arg text "Blog draft ready for review: $PR_URL" '{text: $text}')"
 
       - name: Notify on failure
         if: failure()
