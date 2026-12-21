@@ -44,6 +44,7 @@ SOURCE_LABEL = {"linkedin_people_search": "apify:linkedin", "linkedin_company_em
                 "google_maps": "apify:google_maps", "job_postings": "apify:job_postings", "meetup": "apify:meetup"}
 US_STATES = set("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC "
                 "ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC".split())
+AMBIGUOUS_EU = {"DE", "MT"}  # Delaware or Germany, Montana or Malta
 
 
 def _s(v) -> str:
@@ -158,9 +159,19 @@ def country_code(location: str) -> str:
     if not low:
         return "UNKNOWN"
     last = low.split(",")[-1].strip()
-    if "united states" in low or last.upper() in US_STATES:
+    if "united states" in low:
+        return "US"
+    if ambiguous_eu(location):
+        return "UNKNOWN"
+    if last.upper() in US_STATES:
         return "US"
     return en.COUNTRY_CODES.get(last, "UNKNOWN")
+
+
+def ambiguous_eu(location: str) -> bool:
+    """"Munich, DE" or "Dover, DE": a trailing code that is both a US state and an EU country."""
+    low = location.lower()
+    return "united states" not in low and low.split(",")[-1].strip().upper() in AMBIGUOUS_EU
 
 
 def metro_match(text: str, profile: dict) -> bool:
@@ -213,6 +224,8 @@ def map_contact(item: dict, src: dict, run_id: str, profile: dict) -> dict | Non
     }
     if location:
         rec["contact_location"] = location
+    if ambiguous_eu(location):  # could be an EU contact: route to LinkedIn only rather than guess
+        rec["eu_flagged"] = True
     if (profile.get("icp") or {}).get("locations"):
         rec["metro_match"] = "contact" if metro_match(location, profile) else "unknown"
         rec["metro_evidence"] = "apify:location"
@@ -592,13 +605,15 @@ def cmd_apply(profile: dict, today: str) -> int:
         _append(COMPANIES / f"{today}-apify-{sid}.json", companies)
         events += source.get("events") or []
         had_events_source = had_events_source or source.get("emit") == "event"
-        searched.update(source.get("searched_companies") or [])
+        # Stamp when the people found were decided on, or when there was nobody to decide on.
+        # Candidates without decisions were not kept, so those companies are searched again.
+        if decided is not None or not source.get("candidates"):
+            searched.update(source.get("searched_companies") or [])
         print(f"{sid}: {len(source.get('candidates') or [])} candidate(s) -> {len(contacts)} lead(s), "
               f"{len(companies)} compan(ies), {len(source.get('events') or [])} event(s)")
     if had_events_source:
         write_events(events, EVENTS_DOC, today)
-    # Without decisions the people found were not kept, so those companies must be searched again.
-    if searched and decided is not None:
+    if searched:
         print(f"stamped {stamp_searched(COMPANIES, searched, today)} searched compan(ies)")
     lookup = _url_lookup()
     if lookup:

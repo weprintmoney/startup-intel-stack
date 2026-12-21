@@ -244,8 +244,10 @@ jobs:
       # org-context -> org-context-profile.yml). The selected workflow
       # self-guards, so a mismatch is a green no-op, never a wrong profile.
       # Runs when the queue is finished, or when what is left cannot be enriched.
+      # Not after a failed research step: the critic scores a lead once, so leads
+      # handed on without evidence would fail for good. The next run researches them.
       - name: Trigger the selected profile agent
-        if: steps.gate.outputs.run == 'true' && steps.redispatch.outputs.handoff == 'true' && (steps.commit.outputs.committed == 'true' || steps.redispatch.outputs.remaining != '0')
+        if: steps.gate.outputs.run == 'true' && steps.redispatch.outputs.handoff == 'true' && (steps.commit.outputs.committed == 'true' || steps.redispatch.outputs.remaining != '0') && (steps.todo.outputs.count == '0' || steps.agent.outputs.outcome == 'success' || steps.agent.outputs.outcome == 'skipped')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -253,7 +255,7 @@ jobs:
           echo "icp.profile_agent=$PROFILE_AGENT -> ${PROFILE_AGENT}-profile.yml"
           gh workflow run "${PROFILE_AGENT}-profile.yml" \
             --repo ${{ github.repository }} \
-            --ref main
+            --ref "$GITHUB_REF_NAME"
 
       # Lookups are committed even when research fails, but the run must not
       # look healthy: a silent research failure hands leads on with no evidence.

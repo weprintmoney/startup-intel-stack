@@ -146,3 +146,14 @@ jobs:
           gh pr create --base "$GITHUB_REF_NAME" --head "$BRANCH" \
             --title "Feedback loop: proposed rubric and template changes $(date +%Y-%m)" \
             --body-file "$BODY"
+
+      # A blocked or failed PR step would otherwise throw the proposal away.
+      - name: Keep the proposal if the PR step failed
+        if: failure() && steps.proposal.outputs.any == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: feedback-proposal
+          path: |
+            ${{ runner.temp }}/proposal.patch
+            .agent-out/feedback-pr-body.md
+          retention-days: 14

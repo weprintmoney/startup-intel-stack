@@ -78,7 +78,18 @@ LINK_FIELDS = {"announcement_link", "product_launch_link"}
 RFP_VALUES = {"active_rfp", "evaluating", "none"}
 TODO_FIELDS = ("email", "contact_name", "contact_title", "company_name", "website", "linkedin_url",
                "company_description", "country_code", "contact_location", "company_hq_location", "metro_match")
-_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_DATE_SHAPE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _is_date(text: str) -> bool:
+    """A real calendar date, as the schema's `format: date` demands ("2026-10-00" is not one)."""
+    if not _DATE_SHAPE.match(text):
+        return False
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
 _URL = re.compile(r"^https?://\S+$")
 
 
@@ -471,7 +482,7 @@ def cmd_todo(args) -> int:
 def _clean_item(item, need: tuple[str, ...]) -> dict | None:
     if not isinstance(item, dict) or any(not isinstance(item.get(k), str) or not item[k] for k in need):
         return None
-    if "date" in need and not _DATE.match(item["date"]):
+    if "date" in need and not _is_date(item["date"]):
         return None
     for k in ("source", "link"):
         if k in need and not _URL.match(item[k]):
@@ -482,7 +493,7 @@ def _clean_item(item, need: tuple[str, ...]) -> dict | None:
 def _clean_scalars(entry: dict) -> dict:
     out: dict = {}
     for k in DATE_FIELDS:
-        if isinstance(entry.get(k), str) and _DATE.match(entry[k]):
+        if isinstance(entry.get(k), str) and _is_date(entry[k]):
             out[k] = entry[k]
     for k in LINK_FIELDS:
         if isinstance(entry.get(k), str) and _URL.match(entry[k]):

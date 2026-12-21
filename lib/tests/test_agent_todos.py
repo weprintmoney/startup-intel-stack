@@ -95,7 +95,7 @@ class EnrollTodo(unittest.TestCase):
 
     def test_crm_gate_keeps_pending_contacts_only(self):
         crm = {"a@alpha.test": {"id": "rec1", "sequence_status": "pending"},
-               "b@beta.test": {"id": "rec2", "sequence_status": "pending"},
+               "b@beta.test": {"id": "rec2", "sequence_status": "pending", "outreach_channel": "email"},  # EU wins
                "f@zeta.test": {"id": "rec3", "sequence_status": "enrolled"}}
         with repo(suppressed=["sup@d.test"]) as tmp:
             self.setup_repo(tmp)

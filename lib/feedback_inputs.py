@@ -113,18 +113,35 @@ def names_in(text: str, names: set[str]) -> list[str]:
     return sorted(n for n in names if re.search(rf"(?<![a-z0-9]){re.escape(n.lower())}(?![a-z0-9])", low))
 
 
-def added_text(text: str) -> str:
-    """For a diff, only the lines it adds: context and removed lines are text the docs already hold."""
-    if not re.search(r"^diff --git ", text, re.M):
-        return text
-    return "\n".join(line[1:] for line in text.splitlines() if line.startswith("+") and not line.startswith("+++"))
+def added_text(patch: str) -> str:
+    """What a patch adds: added lines and file paths. Context and removed lines are text the docs already hold."""
+    out: list[str] = []
+    in_hunk = False
+    for line in patch.splitlines():
+        if line.startswith("diff --git "):
+            in_hunk = False
+            out.append(line)
+        elif line.startswith("@@"):
+            in_hunk = True
+        elif in_hunk and line.startswith("+"):
+            out.append(line[1:])
+        elif not in_hunk:  # file headers: new paths, renames
+            out.append(line)
+    return "\n".join(out)
 
 
 def check_names(files: list[Path], leads_dir: Path = Path("leads")) -> int:
+    """Files ending .patch are read as patches; anything else (the PR description) is read whole."""
     names = lead_names(leads_dir)
     hits = 0
     for f in files:
-        found = names_in(added_text(f.read_text(errors="replace")), names) if f.is_file() else []
+        text = f.read_text(errors="replace") if f.is_file() else ""
+        if f.suffix == ".patch":
+            if re.search(r"^GIT binary patch$", text, re.M):
+                print(f"::error::{f.name}: binary change in a docs proposal; it cannot be checked for names")
+                hits += 1
+            text = added_text(text)
+        found = names_in(text, names)
         hits += len(found)
         if found:  # which file and how many, never the names: this log is read more widely than the leads
             print(f"::error::{f.name}: {len(found)} lead name(s) found; named prospects do not belong in docs/")

@@ -336,7 +336,7 @@ jobs:
         run: |
           gh workflow run sequence-enrollment.yml \
             --repo ${{ github.repository }} \
-            --ref main
+            --ref "$GITHUB_REF_NAME"
 
       - name: Note stopping point (find-leads mode)
         if: steps.gate.outputs.run == 'true' && steps.gate.outputs.drafts != 'true'

@@ -55,7 +55,7 @@ jobs:
 
       - name: Install Python dependencies
         if: steps.gate.outputs.run == 'true'
-        run: pip install pyyaml
+        run: pip install requests pyyaml
 
       # Selection is a filter with a right answer, so code does it: deliverable,
       # not suppressed, not a competitor, not profiled yet, up to MAX_LEADS.
@@ -128,4 +128,4 @@ jobs:
         run: |
           gh workflow run dedup-review.yml \
             --repo ${{ github.repository }} \
-            --ref main
+            --ref "$GITHUB_REF_NAME"

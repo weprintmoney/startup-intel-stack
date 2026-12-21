@@ -73,8 +73,8 @@ class Names(unittest.TestCase):
         self.assertEqual(fi.names_in(text, self.names), ["Example Robotics", "Zorb"])
 
     def test_a_diff_is_checked_on_added_lines_only(self):
-        diff = self.d / "docs.diff"
-        head = "diff --git a/r.md b/r.md\n--- a/r.md\n+++ b/r.md\n"
+        diff = self.d / "docs.patch"
+        head = "diff --git a/r.md b/r.md\n--- a/r.md\n+++ b/r.md\n@@ -1,2 +1,2 @@\n"
         diff.write_text(head + " context mentions Zorb\n-removed Zorb\n+added line\n")
         body = self.d / "body.md"
         body.write_text("Three drafts overstated latency claims.")
@@ -83,9 +83,27 @@ class Names(unittest.TestCase):
             diff.write_text(diff.read_text() + "+now names Pat Sample\n")
             self.assertEqual(fi.check_names([diff, body], self.d / "leads"), 3)
             body.write_text("Zorb replied twice.")
-            diff.write_text("diff --git a/r.md b/r.md\n+fine\n")
+            diff.write_text(head + "+fine\n")
             self.assertEqual(fi.check_names([diff, body], self.d / "leads"), 3)
         self.assertNotIn("Zorb", out.getvalue())  # the log says how many, never which
+
+    def test_the_check_cannot_be_sidestepped(self):
+        head = "diff --git a/r.md b/r.md\n--- a/r.md\n+++ b/r.md\n@@ -1 +1,2 @@\n"
+        patch, body = self.d / "p.patch", self.d / "body.md"
+        body.write_text("fine")
+        cases = {
+            "an added line that starts with ++": head + "+++ Zorb said so\n",
+            "a new file named after a lead":
+                "diff --git a/docs/x.md b/docs/x.md\nrename to docs/Zorb.md\n@@ -0,0 +1 @@\n+x\n",
+            "a binary change": "diff --git a/x.png b/x.png\nGIT binary patch\nliteral 3\n",
+        }
+        with contextlib.redirect_stdout(io.StringIO()):
+            for name, text in cases.items():
+                patch.write_text(text)
+                self.assertEqual(fi.check_names([patch, body], self.d / "leads"), 3, name)
+            patch.write_text(head + "+fine\n")
+            body.write_text("diff --git a b\nZorb replied twice.\n")  # a description is never read as a diff
+            self.assertEqual(fi.check_names([patch, body], self.d / "leads"), 3)
 
 
 if __name__ == "__main__":

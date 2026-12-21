@@ -227,8 +227,10 @@ class Merge(unittest.TestCase):
            "email_status": "deliverable", "metro_match": "unknown"}
 
     def test_only_evidenced_fields_survive(self):
-        entry = {"funding_date": "last month", "funding_round": " Series A ", "announcement_link": "https://x.test/a",
+        entry = {"funding_date": "last month", "product_launch_date": "2026-10-00",
+                 "funding_round": " Series A ", "announcement_link": "https://x.test/a",
                  "pain_points": [{"quote": "q", "source": "https://x.test/p", "date": "2026-01-01"},
+                                 {"quote": "q2", "source": "https://x.test/p", "date": "2026-02-30"},
                                  {"quote": "no source", "date": "2026-01-01"}],
                  "hiring_signal": {"role": "Head of X", "link": "not a url", "date": "2026-01-01"},
                  "rfp_status": "maybe", "email": "evil@example.com", "suppressed": False, "country_code": "us"}

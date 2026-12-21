@@ -126,7 +126,8 @@ def select_enroll(*, cap: int, skip_gate: bool, profiles_dir: Path, lookup=None)
         item = {
             "lead_id": en.lead_id_for(lead),
             "contact_id": str((contact or {}).get("id") or ""),
-            "outreach_channel": (contact or {}).get("outreach_channel") or ("linkedin_only" if eu else "email"),
+            # Either EU signal wins over the CRM's value, which is set from country_code alone.
+            "outreach_channel": "linkedin_only" if eu else (contact or {}).get("outreach_channel") or "email",
             "lead": lead,
         }
         if email in profiles:

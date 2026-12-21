@@ -230,6 +230,21 @@ class Apply(unittest.TestCase):
             self.assertFalse((tmp / ai.RAW).exists())
             self.assertNotIn("people_searched_date", json.loads((tmp / ai.COMPANIES / "a.json").read_text())[0])
 
+    def test_a_search_that_found_nobody_new_is_still_stamped(self):
+        with repo() as tmp, mock.patch.dict(os.environ, {"EXA_API_KEY": "", "APOLLO_API_KEY": ""}):
+            write(tmp / ai.IN_DIR / "li-people.json", {**self.source(), "candidates": []})
+            write(tmp / ai.COMPANIES / "a.json", [{"company_name": "Example Co", "website": "example.test"}])
+            self.assertEqual(ai.cmd_apply(PROFILE, "2026-01-02"), 0)
+            company = json.loads((tmp / ai.COMPANIES / "a.json").read_text())[0]
+        self.assertEqual(company["people_searched_date"], "2026-01-02")
+
+    def test_a_code_shared_by_a_state_and_an_eu_country_is_not_guessed(self):
+        self.assertEqual([ai.country_code(x) for x in ("Austin, TX", "Munich, DE", "Dover, DE, United States",
+                                                       "Berlin, Germany", "")],
+                         ["US", "UNKNOWN", "US", "DE", "UNKNOWN"])
+        self.assertTrue(ai.ambiguous_eu("Valletta, MT"))
+        self.assertFalse(ai.ambiguous_eu("Austin, TX"))
+
     def test_event_table_and_url_resolution(self):
         with repo() as tmp:
             ai.write_events([{"event": "B | Night", "date": "2026-03-01", "organizer": "", "url": "https://e.test/2",

@@ -189,7 +189,7 @@ jobs:
         run: |
           gh workflow run enrichment.yml \
             --repo ${{ github.repository }} \
-            --ref main
+            --ref "$GITHUB_REF_NAME"
 
       - name: Notify on failure
         if: failure()

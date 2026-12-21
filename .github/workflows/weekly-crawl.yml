@@ -96,7 +96,9 @@ jobs:
 
       - name: Mark searched companies (code)
         if: steps.gate.outputs.run == 'true'
-        run: python3 lib/company_leads.py stamp
+        run: |
+          pip install -q requests pyyaml
+          python3 lib/company_leads.py stamp
 
       - name: Commit raw leads
         if: steps.gate.outputs.run == 'true'
@@ -104,7 +106,8 @@ jobs:
         run: |
           git config user.name "gtm-agent"
           git config user.email "agent@users.noreply.github.com"
-          git add leads/raw/ leads/companies/
+          # leads/companies/ exists only once a company source has run.
+          for d in leads/raw leads/companies; do [ ! -d "$d" ] || git add "$d"; done
           if git diff --staged --quiet; then
             echo "committed=false" >> "$GITHUB_OUTPUT"
             echo "No new raw leads."
@@ -132,4 +135,4 @@ jobs:
         run: |
           gh workflow run enrichment.yml \
             --repo ${{ github.repository }} \
-            --ref main
+            --ref "$GITHUB_REF_NAME"
