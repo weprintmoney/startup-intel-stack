@@ -181,6 +181,8 @@ runs:
           > "$STREAM" 2> "$RUNNER_TEMP/agent-stderr.txt"
         RC=$?
         echo "::group::agent result"
+        # The model that actually served the run, from the CLI's own init event.
+        echo "model=$(jq -rs 'map(select(.type=="system" and .subtype=="init") | .model) | first // "unknown"' "$STREAM" 2>/dev/null || echo unknown)"
         jq -r 'select(.type=="result") | "subtype=\(.subtype) turns=\(.num_turns) cost_usd=\(.total_cost_usd)\n\(.result // "")"' "$STREAM" || true
         echo "::endgroup::"
         OK=$(jq -s 'map(select(.type=="result" and .subtype=="success" and (.is_error|not))) | length' "$STREAM" 2>/dev/null || echo 0)
