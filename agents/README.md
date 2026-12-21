@@ -48,6 +48,10 @@ These run in every mode. Each writes a file; its workflow opens the pull request
 | health-map | `health-map.yml` | `docs/04-marketing/health-map.md`, committed |
 | pr-comment-resolver | `pr-comment-resolver.yml` | the change a reviewer asked for on an agent's PR, plus a reply |
 
+## Checks on content
+
+`claims-check` (`claims-check.yml`, `lib/claims_check.py`) reads every draft a pull request adds or changes against `docs/04-marketing/content-ops/claims-vetted.md` and fails when a draft says something the file does not clear. It is a model with no tools: it sees its instructions, the claims file and the draft, and each line it quotes is confirmed against the file.
+
 ## How agents run in CI
 
 Every agent step goes through one action, [`.github/actions/sandboxed-agent`](../.github/actions/sandboxed-agent/README.md). The agent works as a separate Unix user on a read-only copy of the repo, can write only the paths its step names, has only the tools its step lists, and holds the model key and at most a search key. Provider keys, the CRM key and the GitHub token stay with ordinary workflow steps, which fetch inputs into `.agent-in/` before the agent runs and commit, open PRs and call the CRM after it. `lib/agent_outbox.py` is the step that turns what an agent left in `.agent-out/` into a pull request, issues or a comment.

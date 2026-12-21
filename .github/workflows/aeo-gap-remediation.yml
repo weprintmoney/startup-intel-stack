@@ -114,6 +114,21 @@ jobs:
           role: worker
           max-turns: "40"
 
+      # A pull request opened with the workflow token does not start other workflows, so the
+      # claims check (claims-check.yml) is also run here and its result goes in the PR body.
+      - name: Check the draft against the vetted claims
+        if: steps.agent.outputs.outcome == 'success'
+        continue-on-error: true # advisory here: it must never cost the draft its pull request
+        timeout-minutes: 8
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          mapfile -d '' -t DRAFTS < <(git -c core.quotePath=false ls-files -z --others --modified --exclude-standard -- docs/04-marketing/content-ops/drafts/faq | grep -zE '\.mdx?$' | grep -zv '/_' || true)
+          if [ "${#DRAFTS[@]}" -eq 0 ]; then exit 0; fi
+          pip install --quiet anthropic
+          { echo '## Claims check'; echo; echo '```'; python3 lib/claims_check.py --advisory "${DRAFTS[@]}"; echo '```'; } > "$RUNNER_TEMP/claims.md"
+          cat "$RUNNER_TEMP/claims.md"
+
       - name: Open the pull request
         id: pr
         if: steps.agent.outputs.outcome == 'success'
@@ -123,7 +138,8 @@ jobs:
         run: |
           python3 lib/agent_outbox.py pr --branch "aeo-remediation/issue-$ISSUE_NUMBER" \
             --default-title "aeo: FAQ draft for gap #$ISSUE_NUMBER" --title-file /dev/null \
-            --body-suffix "Closes #$ISSUE_NUMBER" \
+            --body-suffix "Closes #$ISSUE_NUMBER
+          $(cat "$RUNNER_TEMP/claims.md" 2>/dev/null || true)" \
             --add "docs/04-marketing/content-ops/drafts/faq/*.md" \
             --instructions agents/aeo-gap-remediation/CLAUDE.md --model "$(jq -r '.models.worker // ""' .claude-pins.json)"
 

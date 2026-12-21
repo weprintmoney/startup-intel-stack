@@ -1,0 +1,45 @@
+# Claims check. Reads every content draft a pull request adds or changes against
+# docs/04-marketing/content-ops/claims-vetted.md and fails the check when a draft
+# says something the file does not clear, naming the sentence and the line it breaks.
+#
+# The model has no tools and no token: it sees the instructions, the claims file and
+# the draft, and returns a verdict. Its quoted lines are confirmed against the file.
+#
+# Mode: docs-only — content ops run in every mode.
+# Required secrets: ANTHROPIC_API_KEY (without it the check warns that it did not run).
+name: Claims Check
+
+on:
+  pull_request:
+    paths:
+      - "docs/04-marketing/content-ops/drafts/**"
+      - "docs/04-marketing/content-ops/claims-vetted.md"
+      - "agents/claims-check/**"
+      - "lib/claims_check.py"
+      - ".github/workflows/claims-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  claims-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check changed drafts against the vetted claims
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -o pipefail # the step must fail when the check fails, not when tee does
+          pip install --quiet anthropic
+          python3 lib/claims_check.py --changed-since "origin/$BASE_REF" | tee -a "$GITHUB_STEP_SUMMARY"
